@@ -300,24 +300,35 @@ The scheme itself, from [nissanecu.miraheze.org/wiki/Checksums](https://nissanec
 | **Consult-II / DDL2** | **K-LINE** on J1962 pin 7 | 10,400 bps KWP2000 | **Present in the FSM's DDL table but described as diagnosis-only**, with CAN doing control. **The gasoline ECM's 152-terminal table has no K-LINE terminal** — I searched all 109 populated rows and found none | **[H]** for the table row and the absence; **[M]** for "therefore no K-line on the gasoline ECM" |
 | **Consult-III plus / Diag on CAN** | **ISO 15765-4 on CAN-H/CAN-L, J1962 pins 6/14** | **500 kbps, 11-bit** | **This is the primary path** | **[H]** — see §3.2 |
 
-### 3.2 The CAN bus itself: two circuits and a gateway
+### 3.2 The CAN bus itself: one bus on gasoline, a gateway on diesel **[CORRECTED]**
 
-**The 2017 Titan does not have one CAN bus. It has at least two, joined by a dedicated CAN gateway module.** **[H]**
+**A 2017 gasoline Titan has ONE CAN bus and no gateway module.** The gateway belongs to the **Cummins diesel**. This section previously described the diesel network as if it were the gasoline truck's, which was wrong — see the correction note at the end of §3.2.
 
-From the FSM's own network schematic ("With Navigation Without Blind Spot Warning Systems", drawing JSMIA2507GB):
+What the FSM's CAN specification chart shows, and the split is decisive:
 
-- **CAN communication circuit 1** (the powertrain/body bus): **ECM** (termination resistor), ABS actuator and electric unit, TCM, steering angle sensor, air bag diagnosis sensor unit, AV control unit, low tire pressure warning control unit, transfer control unit, **IPDM E/R**, driver seat control unit, combination meter, **TCU**, A/C auto amp., **BCM** (termination resistor), **data link connector**, and the **CAN gateway** (termination resistors).
-- **CAN communication circuit 2** (a low-speed/body sub-bus behind the gateway): around view monitor control unit, differential lock control unit, sonar control unit.
-- **"The CAN gateway connects to the common bus of circuit 1 and to the shared bus of circuit 2."** **[H]**
+| | **Chart A** | **Chart B** |
+|---|---|---|
+| Engine | **Cummins Diesel** | **VK56VD** |
+| CAN system types | 1 – 22 | 23 – 34 |
+| `CAN gateway` row present? | **Yes** (in both control-unit tables) | **No** |
+| Circuit 2 / circuit 3 split? | Yes | **No** |
+| `CAN communication circuit 2` procedures? | Yes | **No** |
 
-**Three consequences that matter operationally:**
+**[H]** — [2017 Titan FSM LAN](https://jdmfsm.info/Auto/Japan/Nissan/Titan/A61%20Titan%20(2016-2017)/2017%20Titan%20A61%20Service%20Manual%20USDM%20(SM17EA0A61U0)/LAN.pdf), SPECIFICATION CHART A (LAN-69) and SPECIFICATION CHART B (LAN-72). Every "CAN GATEWAY SYSTEM" page in the manual is titled "WITH Cummins 5.0L", and the SEC legend binds the gateway to code `[V4]` = "WITH CAN GATEWAY SYSTEM AND CUMMINS 5.0L".
 
-1. **Circuit 1 has exactly two termination resistors — ECM and BCM — and the DLC reads 54-66 Ω across pins 6/14.** The CAN gateway carries **two** terminators, but on **circuit 2** (measured at its terminals 4/10 and 6/12, each 108-132 Ω), not on circuit 1. Circuit 1 is therefore a textbook two-terminator bus. **[H]** — see `2017-titan-vk56-can-protocols.md` §2 for the full resistance table. *(An earlier version of this report said "three resistors on circuit 1, which is unusual". That was wrong; it came from reading the schematic's terminator asterisks without checking which circuit each belonged to.)*
-2. **The DLC sits on circuit 1, alongside the ECM — there is no gateway between them.** OBD diagnostics reach the ECM directly, and an OBD tap at pins 6/14 is a direct powertrain-bus tap. **[H]** for the schematic. *(An earlier version flagged this as unresolved; the FSM's circuit-1 membership list settles it.)*
-3. **A gateway module exists and can fail independently.** The FSM devotes a whole section to it ("CAN GATEWAY — PRECAUTION p.222, SYSTEM DESCRIPTION p.223, ECU DIAGNOSIS INFORMATION p.227, WIRING DIAGRAM p.229, BASIC INSPECTION p.231, DTC/CIRCUIT DIAGNOSIS p.233, REMOVAL AND INSTALLATION p.238"). **[H]** ([LAN section index](https://jdmfsm.info/Auto/Japan/Nissan/Titan/A61%20Titan%20(2016-2017)/2017%20Titan%20A61%20Service%20Manual%20USDM%20(SM17EA0A61U0)/site/s/46.html)).
-4. **There is a second CAN pair at the DLC, on pins 12/13, carrying circuit 2.** A naive pin-6/14 tap will miss the around-view, differential-lock and sonar modules. **[H]**
+**What a gasoline truck actually has [H]:**
 
-**On the "gateway blocks the OBD port" folklore — now resolved.** A 2021 r/CarHacking thread about a **2009** Titan has a commenter saying "I know newer Titans have a gateway module that sits behind the center console. I was unable to see any CAN data at the OBD port there, but tapped into the output of the gateway." **[M]** ([r/CarHacking oeoloi](https://www.reddit.com/r/CarHacking/comments/oeoloi/not_getting_any_data_from_can/)). **For the 2017 A61 the FSM settles it: the DLC is on circuit 1 as a peer of the ECM and the gateway, with no gateway in between.** So an OBD tap at pins 6/14 is a direct powertrain-bus tap; if you see nothing, suspect the DLC branch line (which fails silently), the ignition state, or a wiring fault. **[H]** for the topology; **[M]** for the diagnosis of the forum report. Full detail in `2017-titan-vk56-can-protocols.md` §2.3.
+- **One CAN bus.** Members: **ECM** (terminator), ABS actuator and electric unit, TCM, steering angle sensor, air bag diagnosis sensor unit, AV control unit, low tire pressure warning control unit, transfer control unit, **IPDM E/R**, driver seat control unit, combination meter, **TCU**, A/C auto amp., **BCM** (terminator), and the **data link connector**.
+- **An optional ITS circuit** on ADAS-equipped trucks, behind the **ADAS control unit** — a different gateway, in a different place. Which units sit on it varies by equipment (side radars, and per type also around-view, differential lock and sonar).
+
+**Two consequences that matter:**
+
+1. **The DLC is on the one bus, alongside the ECM — there is no gateway between them.** OBD diagnostics reach the ECM directly, and an OBD tap at pins 6/14 is a direct powertrain-bus tap. **[H]**
+2. **On the diesel there is genuinely a gateway, and it terminates two separate buses** (4/10 and 6/12, each 108-132 Ω). If you are working on an XD diesel, the diesel network applies; on a VK56VD it does not. **[H]**
+
+**On the "gateway blocks the OBD port" folklore — resolved.** A 2021 r/CarHacking thread about a **2009** Titan has a commenter saying "I know newer Titans have a gateway module that sits behind the center console. I was unable to see any CAN data at the OBD port there, but tapped into the output of the gateway." **[M]** ([r/CarHacking oeoloi](https://www.reddit.com/r/CarHacking/comments/oeoloi/not_getting_any_data_from_can/)). **On a gasoline 2017 A61 there is no gateway module at all**, so nothing can block the port; if you see nothing at 6/14, suspect the DLC branch line (which fails silently), the ignition state, or a wiring fault. The 2021 comment most likely refers to the **diesel** truck, which genuinely has a gateway. **[H]** for the topology; **[M]** for the diagnosis of the forum report. Full detail in `2017-titan-vk56-can-protocols.md` §2.3.
+
+> **Correction note.** This section has been wrong twice and both errors came from reading diesel diagrams as if they were gasoline ones. The network schematic originally cited here (`JSMIA2507GB`) is the **Cummins** diagram. The tell is in the FSM's own structure: it publishes **two** CAN specification charts, Chart A for the Cummins (types 1-22, with a `CAN gateway` row and circuit 2/3 splits) and Chart B for the VK56VD (types 23-34, no gateway row, no circuit 2). **Before reading any network diagram out of this manual, confirm which engine it is drawn for.** **[H]**
 
 ### 3.3 CAN addresses: the confirmed 11-bit ID set
 
@@ -395,7 +406,7 @@ The classic Nissan reflash sequence is: `27` unlock → `34 80` RequestDownload 
 
 **Bench-minimum harness (synthesis, not a vendor diagram):** +12 V to **120** (back-up) and **145** (main) and **133** (ignition), ground to **152** and **147**/**149**, CAN-H to **124**, CAN-L to **123**. **[M]** — this is a synthesis of the pin table, not a published bench diagram. Note the r/CarHacking bench-test comment that these ECUs may need a **wake-up CAN message** before they broadcast. **[M]**
 
-**Baud rates, consolidated:** CAN **500 kbps** and **11-bit** are **[M] for the Titan specifically** — the Titan FSM describes topology, termination and DTCs but never states either parameter in the text I could extract, and no Titan capture exists. They are **[H]** for the platform (the 2017 Frontier capture is a 500000 bps / all-11-bit listen-only log of the same generation, and Nissan light-duty CAN is 500 kbps per the cross-manufacturer reference). SH72533 boot-mode SCI auto-adjusts its bit rate to the host **[H]**; LIN at terminal 86 with rate unverified. The Titan's DLC also carries a **second CAN pair on pins 12/13** for circuit 2, measured at 54-66 Ω **[H]**.
+**Baud rates, consolidated:** CAN **500 kbps** and **11-bit** are **[M] for the Titan specifically** — the Titan FSM describes topology, termination and DTCs but never states either parameter in the text I could extract, and no Titan capture exists. They are **[H]** for the platform (the 2017 Frontier capture is a 500000 bps / all-11-bit listen-only log of the same generation, and Nissan light-duty CAN is 500 kbps per the cross-manufacturer reference). SH72533 boot-mode SCI auto-adjusts its bit rate to the host **[H]**; LIN at terminal 86 with rate unverified. **A gasoline truck's DLC carries one CAN pair, 6/14.** The second pair on pins 12/13 (54-66 Ω) is **diesel-only**.
 
 ### 3.7 NATS / IVIS traffic: ECM ↔ BCM ↔ IPDM E/R
 
@@ -531,7 +542,7 @@ What the datasheet establishes:
 9. **Whether the `7254332` ROM uses the same `LOADER`/`FID`/`IVT2`/`NHU 0xF8` layout** the nissanecu wiki documents for SH705x. No Titan ROM has been publicly analysed.
 10. **The CAN identifiers and payloads of the IVIS BCM↔ECM ID-verification exchange**, and the mapping of any Titan broadcast IDs to modules.
 11. **A public raw CAN capture of a 2017 Titan.** None found. The `nissan_2017.dbc` set is from an **X-Trail**.
-12. **What the CAN gateway actually does to frames** — filter, rate-limit, translate, or merely repeat. Its pin assignments (circuit 1 on 4/10, circuit 2 on 6/12) and its two terminators are documented, but its behaviour is not. *(The related question of whether the gateway blocks the DLC is now resolved: it does not — see §3.2.)*
+12. **What the diesel's CAN gateway actually does to frames** — filter, rate-limit, translate, or merely repeat. Its pin assignments (4/10 for one bus, 6/12 for another) are documented, but its behaviour is not. **Irrelevant to a VK56VD truck, which has no gateway** (see §3.2).
 13. **What terminals 137/138 ("ENG communication line") connect to beyond the VVEL control module**, and whether they carry anything else.
 14. **Whether a genuine Nissan DAMOS/A2L exists for any 2017 Titan calibration.**
 15. **The `EZ20x`-`EZ23x` family's XD-exclusivity** — implied by NTB17-016e's column layout, not stated.
@@ -550,9 +561,9 @@ What the datasheet establishes:
 3. [NTB17-016b (oemdtc mirror)](https://oemdtc.com/tsb/10109256/) — the 2017 Titan/Titan XD/Armada VK56VD ECM part-number Table A; C-III plus procedure; the username/password requirement.
 4. [NTB17-016e (NHTSA PDF)](https://static.nhtsa.gov/odi/tsbs/2017/MC-10126441-9999.pdf) — the fuller Table A, splitting 2016 XD (`EZ20x`-`EZ23x`, `EZ48A`-`EZ59A`) from 2017 Titan/Titan XD (`EZ01x`-`EZ39x`).
 5. [2017 Titan A61 FSM — EC section](https://jdmfsm.info/Auto/Japan/Nissan/Titan/A61%20Titan%20(2016-2017)/2017%20Titan%20A61%20Service%20Manual%20USDM%20(SM17EA0A61U0)/EC.pdf) — the 152-terminal ECM reference table (CAN 123/124, ENG CAN 137/138, grounds, power), EC-194 ECM replacement workflow including the mandatory IVIS initialisation, "blank ECM is 23703-×××××".
-6. [2017 Titan A61 FSM — LAN section](https://jdmfsm.info/Auto/Japan/Nissan/Titan/A61%20Titan%20(2016-2017)/2017%20Titan%20A61%20Service%20Manual%20USDM%20(SM17EA0A61U0)/LAN.pdf) — the two-circuit + CAN gateway schematic, three termination resistors, the DDL1/DDL2/Diag-on-CAN table, the ECM termination check on 123/124 (108-132 Ω).
+6. [2017 Titan A61 FSM — LAN section](https://jdmfsm.info/Auto/Japan/Nissan/Titan/A61%20Titan%20(2016-2017)/2017%20Titan%20A61%20Service%20Manual%20USDM%20(SM17EA0A61U0)/LAN.pdf) — **SPECIFICATION CHART A (Cummins, types 1-22, with a `CAN gateway` row) vs CHART B (VK56VD, types 23-34, no gateway row)** — the split that proves a gasoline truck has no gateway; the diesel's two-circuit schematic; the termination checks (ECM 124/123 and BCM 60/59 at 108-132 Ω, DLC 6/14 at 54-66 Ω); the "ECM and BCM have a termination circuit" note; the DDL1/DDL2/Diag-on-CAN table.
 7. [2017 Titan A61 FSM — SEC section](https://jdmfsm.info/Auto/Japan/Nissan/Titan/A61%20Titan%20(2016-2017)/2017%20Titan%20A61%20Service%20Manual%20USDM%20(SM17EA0A61U0)/SEC.pdf) — IVIS/NATS description, 4-key limit, dongle unit, the ECM recommunicating function, P1610/P1611/P1612/P1615/B2192/B2193/B2195/B2196/B2198.
-8. [LAN section index (jdmfsm)](https://jdmfsm.info/Auto/Japan/Nissan/Titan/A61%20Titan%20(2016-2017)/2017%20Titan%20A61%20Service%20Manual%20USDM%20(SM17EA0A61U0)/site/s/46.html) — the CAN GATEWAY subsection pagination, confirming the gateway is a serviceable module with its own DTCs.
+8. [LAN section index (jdmfsm)](https://jdmfsm.info/Auto/Japan/Nissan/Titan/A61%20Titan%20(2016-2017)/2017%20Titan%20A61%20Service%20Manual%20USDM%20(SM17EA0A61U0)/site/s/46.html) — the CAN GATEWAY subsection pagination. Note that the gateway section exists in the manual but is **Cummins-only**; its presence is not evidence that a gasoline truck has one.
 9. [Nissan parts — 23703-EZ32B](https://parts.nissanusa.com/parts/nissan-engine-control-module-ecm-23703ez32b) — blank ECM, "5.6L, 2017-21. Nv full size Van. 5.6l. All. TITAN.", supersedes EZ32A.
 10. [Nissan parts — 23703-9FT0A](https://parts.nissanusa.com/parts/nissan-engine-control-module-ecm-237039ft0a) — blank ECM from 10/2017.
 11. [Nissan parts — 2017 Titan XD control modules](https://parts.nissanusa.com/v/2017/nissan/titan-xd/engine--control-modules) — the **diesel** ECM `2371M-EZ40A` / `2371M-EZ40A-RE`, proving the diesel is a separate part.
@@ -641,6 +652,6 @@ What the datasheet establishes:
 | Gasoline ECM | Hitachi BED440/NEC027/NEC033, SH72533, 2 MB **[H]/[M]** | **Same family** — same blank `23703-EZ32x`/`9FT0A` **[M]**; different programmed `23710-` numbers **[H]** |
 | Diesel ECM | — | **Bosch CM3230**, `23710-EZ40A`/`2371M-EZ40A-RE` **[H]** |
 | 2017 programmed P/N examples | `23710-EZ10x`-`EZ19x`, `EZ24x`, `EZ01x`-`EZ08x`, `EZ26x`-`EZ39x` **[H]** | Same Table A row plus the XD-qualified `23701-9FT6B` spec **[H]/[M]** |
-| CAN | Two circuits + gateway; ECM/BCM/gateway termination; DLC on circuit 1 **[H]** | Presumed same architecture **[L]** — no XD-specific LAN document found |
+| CAN | **One bus, no gateway**; ECM + BCM termination; DLC on that bus **[H]** | **Same — one bus, no gateway** (the gateway is diesel-only, and this is the gasoline ECM row) **[H]** |
 | Immobilizer | IVIS (NATS), BCM-centric, 4 keys max, dongle unit, anti-scanning (B2195) **[H]** | Presumed same **[L]** |
 | Bench tool | KESS3 Boot 1626 / MMCFlash 103 / PCMflash 27 (OBD claimed) **[H]** | Presumed same **[L]** |

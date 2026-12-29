@@ -5,9 +5,22 @@ Sourced technical research on the engine control, CAN bus and body control elect
 or module repair.
 
 - **Frontier D40, VQ40DE 4.0L V6** — `docs/2017-frontier-vq40de-ecu.md`, plus the CAN companion
-  `docs/2017-frontier-vq40de-can-addresses.md`
+  `docs/2017-frontier-vq40de-can-addresses.md` and `docs/2017-frontier-d40-bcm-connections.md`
 - **Titan A61, VK56VD 5.6L V8** (half-ton and Titan XD) — `docs/2017-titan-vk56-ecu.md`, plus the
-  CAN companion `docs/2017-titan-vk56-can-protocols.md`
+  CAN companion `docs/2017-titan-vk56-can-protocols.md` and `docs/2017-titan-a61-bcm-connections.md`
+
+## Corrections on record
+
+The Titan documents were wrong twice about the CAN topology and both errors are left visible in the
+text rather than quietly rewritten. The short version: **a gasoline VK56VD Titan has one CAN bus and
+no gateway module**; the CAN gateway belongs to the Cummins diesel. The error survived a first
+correction because the schematic being read was the diesel diagram. The tell is that the FSM
+publishes two CAN specification charts — Chart A for the Cummins (types 1-22, with a `CAN gateway`
+row) and Chart B for the VK56VD (types 23-34, with no such row).
+
+The Frontier ECM report also carries a correction: **IPDM E/R and the combination meter both require
+NATS registration on replacement**, per the FSM's own maintenance warning, which contradicts an
+earlier claim that IPDM was not an immobilizer participant.
 
 ## How to read these documents
 
