@@ -71,7 +71,7 @@ FSM, verbatim: "The following control units include a gateway function and commu
 | ECM, diesel | E93 | 33 / 16 | 108 – 132 Ω | one 120 Ω terminator |
 | BCM | M19 | **60 / 59** | **108 – 132 Ω** | one 120 Ω terminator |
 | IPDM E/R | E122 | 41 / 40 | **54 – 66 Ω** | **no** terminator |
-| CAN gateway (`[XD]` diesel only) | M90 | **4 / 10** and **6 / 12** | **108 – 132 Ω** each | **two** terminators, one per bus |
+| CAN gateway (`[XD]` diesel only) | M90 | **4 / 10** and **6 / 12** | **108 – 132 Ω** each | two 120 Ω terminators in series, measured from between them |
 | TCM | E73 | 63 / 64 | 54 – 66 Ω | no terminator |
 | ABS actuator | E125 | 41 / 27 | 54 – 66 Ω | no terminator |
 | Transfer control unit | E142 | 13 / 14 | 54 – 66 Ω | no terminator |
@@ -99,7 +99,18 @@ This section has now been wrong in two different directions, so the history is w
 
 **First error.** The parent report said the Titan has "**three** termination resistors (ECM, BCM, gateway)" on circuit 1 and that this was "unusual (most vehicles have exactly two)". **Wrong.** Circuit 1 has exactly two — **ECM and BCM** — and the FSM says so in words, in a step headed "CHECK ECM AND BCM TERMINATION CIRCUIT" with the note "ECM and BCM have a termination circuit." The DLC reading of 54-66 Ω is consistent with that but is no longer the only evidence. **[H]**
 
-**Second error, in the first correction.** I then wrote that "the CAN gateway's terminators are on circuit 2" and that the gateway "terminates both ends of the circuit-2 segment". That was still wrong, because **there is no CAN gateway on a VK56VD truck at all.** The gateway belongs to the **Cummins diesel** network. Its two terminator pairs (4/10 and 6/12) terminate **two separate buses** — circuit 2 and circuit 3 of the diesel network — not the two ends of one segment. **[H]**
+**Second error, in the first correction.** I then wrote that "the CAN gateway's terminators are on circuit 2" and that the gateway "terminates both ends of the circuit-2 segment" — then, over-correcting, that its two pairs terminate "**two separate buses**". **The over-correction was itself wrong.** The gateway sits **in the middle of one body sub-bus and terminates both of its own ends.** **[H]**
+
+The evidence is the *kind of test* the FSM uses, which is decisive:
+
+- **LAN-195** (circuit 1 side) is headed "CHECK HARNESS **FOR OPEN CIRCUIT**" and measures **resistance, 108-132 Ω** — a break would be the fault.
+- **LAN-196** (circuit 2 side) is headed "CHECK HARNESS **CONTINUITY**" and expects **"Existed"** across M90 **4-6** and **10-12**.
+
+A continuity test only makes sense if 4 and 6 are two ends of the *same* conductor. On separate buses, "continuity existed" would be the fault, not the pass condition. **[H]** — verified in the LAN text directly.
+
+So the FSM's "circuit 2" and "circuit 3" are **diagnostic halves of one sub-bus**, not electrically distinct networks. The FSM names circuit 3 only in the gateway pin table (`M90` pin 6 = `CAN 3 H`, pin 12 = `CAN 3 L`) and **never provides a separate "CAN COMMUNICATION CIRCUIT 3" procedure** — the only procedure touching 6/12 is titled "CGW BRANCH LINE CIRCUIT (CAN COMMUNICATION CIRCUIT 2)". **[H]** That naming inconsistency is the FSM's, not a topology fact.
+
+**None of this touches a VK56VD truck**, which has no gateway at all. It is recorded here because the same document previously got it wrong and the error is instructive: **it was inferred from a pin table rather than from the continuity test.**
 
 **Why the error survived a correction pass.** The schematic I was reading (`JSMIA2507GB`) is the **diesel** diagram. The tell I missed is that the FSM splits its CAN spec chart in two:
 
@@ -108,7 +119,7 @@ This section has now been wrong in two different directions, so the history is w
 | Engine | **Cummins Diesel** | **VK56VD** |
 | CAN system types | 1 – 22 | 23 – 34 |
 | Has a **`CAN gateway`** row? | **Yes** — in both "CAN communication control unit" and "control unit 2" | **No such row** |
-| Has a **circuit 2 / circuit 3** split? | Yes | No |
+| Has a **circuit 2 / circuit 3** split? | Yes — but they are **diagnostic halves of one sub-bus**, not two networks (see the continuity test above) | No |
 
 Every "CAN GATEWAY SYSTEM" page in the manual is titled "**WITH Cummins 5.0L**", and the SEC legend binds the gateway to code `[V4]` = "WITH CAN GATEWAY SYSTEM AND CUMMINS 5.0L". The VK56VD type sections (23-34) contain no CGW branch-line procedure, no circuit-2 wiring and no gateway main-line procedure; the diesel types contain all three. **[H]**
 
@@ -373,4 +384,4 @@ The FSM also lists legitimate causes of a CAN DTC on a healthy bus, which is wor
 | Service 22 DIDs listed from a third-party dataset with "tester needed" flags | **32 DIDs with byte-exact captured replies**, plus framing worked through | The OBDb repository holds real captured frames |
 | §2.4: "IPDM E/R transmits a Sleep/wake up signal to the BCM and combination meter" | **Two tabulated rows: IPDM-E transmits "Sleep-ready" (BCM receives); BCM transmits "Sleep wake up" (five modules receive)** | Verified at glyph level on printed pages LAN-76 and LAN-78. The earlier prose conflated the two rows and contradicted its own table |
 
-**Correction history for this document, in order.** (1) It first repeated the parent report's "three terminators on circuit 1". (2) The first fix said circuit 1 had two and moved the gateway to circuit 2, still treating the gateway as present. (3) The second fix — this version — established that a VK56VD truck has **no gateway at all**, and that the gateway's two terminator pairs belong to two separate diesel buses. The gateway error survived one correction because the schematic being read (`JSMIA2507GB`) is the diesel diagram. **The lesson: check which engine the schematic is drawn for before reading a network diagram out of this manual.**
+**Correction history for this document, in order.** (1) It first repeated the parent report's "three terminators on circuit 1". (2) The first fix said circuit 1 had two and moved the gateway to circuit 2, still treating the gateway as present on a gasoline truck. (3) The second fix established that a VK56VD truck has **no gateway at all** — but then over-corrected the diesel, claiming the gateway's two terminator pairs serve "two separate buses". (4) **This version** retracts that: the gateway sits in the middle of **one** body sub-bus and terminates both of its own ends, per the FSM's **continuity** test (LAN-196 expects "Existed" across M90 4-6 and 10-12), not a resistance test. Three of these four errors came from the same habit — **inferring topology from a pin table or a schematic instead of from the test the FSM actually specifies.** The gasoline-truck conclusion never moved: one bus, no gateway, ECM + BCM terminate.

@@ -18,6 +18,8 @@ cursor:
 
 **Ethics framing.** This is repair and reverse-engineering documentation. The immobilizer material below describes *what each wire is for and what each DTC means* — it is what Nissan publishes to its dealers for diagnosing a no-start. It is not a procedure for defeating a system or for taking a vehicle that is not yours. The legitimate path for any key, BCM or IVIS security operation is CONSULT at a dealer or a licensed locksmith tool; the J2534/TechInfo reflash subscription does **not** cover immobilizer functions (see the ECM report §2.3(d)).
 
+**Revision note — two corrections, recorded rather than rewritten.** Rev 1 of this document claimed the diesel CAN gateway terminates "the far end of two separate buses (circuit 2 and circuit 3)." **That was wrong**, and §2.4.1 says why and what the right answer is: it is one body sub-bus that the gateway sits in the middle of, terminated at both of its own ends, which the FSM addresses as circuit 2 (pins 4/10) and circuit 3 (pins 6/12). The error was mine and it was the same species as the one this document was written to fix — inferring topology from a pin table instead of from a continuity test. It affects the **diesel only**; nothing in the VK56VD findings changes. Separately, the original "circuit 3" *label* was correct and is the FSM's own (LAN-227, LAN-229) — the mistake was what I concluded from it.
+
 ---
 
 ## 0. The headline finding, stated up front
@@ -162,17 +164,32 @@ A corroborating tell inside the same chart: **"PTC heater control unit" is cross
 |---|---|---|
 | CAN communication circuit 1 (powertrain + body, incl. BCM, DLC) | **Yes**, terminated ECM + BCM | **Yes**, terminated ECM + BCM |
 | CAN gateway (M90) | **No** | **Yes** |
-| CAN communication circuit 2 | **No** | **Yes** — terminated both ends by the gateway |
-| CAN communication circuit 3 | **No** | **Yes** — terminated both ends by the gateway (M90 pins 6/12) |
+| CAN communication circuit 2 / circuit 3 | **No** | **Yes** — **one** body sub-bus, which the gateway sits in the middle of and terminates at both of its own ends (see §2.4.1) |
 | ITS communication circuit | **Yes on ADAS trucks** — terminated both ends by the ADAS control unit | Yes on ADAS trucks, in addition to the two CAN circuits |
 | DLC pins 6/14 | circuit 1, 54-66 Ω | circuit 1, 54-66 Ω |
-| DLC pins 12/13 | **ITS** on ADAS trucks; **not used** on non-ADAS trucks | circuit 2, 54-66 Ω |
+| DLC pins 12/13 | **ITS** on ADAS trucks; **not used** on non-ADAS trucks | the circuit-2/3 body sub-bus, 54-66 Ω |
 
 **[H]** for every row except the DLC 12/13 line on non-ADAS gasoline trucks, which is **[M]** — see §2.6.
 
-**The gateway's own pinout, for completeness, because it is worth recording that it terminates *two* buses and not one:** M90 (`TH12FW-NH`, white, 12-way) — pin 1 = CAN 1 H (L), pin 7 = CAN 1 L (P); pin 4 = CAN 2 H (L), pin 10 = CAN 2 L (R); pin 6 = CAN 3 H (L), pin 12 = CAN 3 L (R); pin 3 = battery (BG) via a 5 A fuse; pin 9 = ignition (G) via a 10 A fuse; pins 5 and 11 = ground (B). **[H]** (LAN-229 connector table, drawing `AAMIA4427GB`; LAN-227 physical values). Its branch-line check on the circuit-1 side reads **54-66 Ω** across M90 1/7 — i.e. **no** terminator on circuit 1 — and the circuit-2 procedure measures **108-132 Ω** across 4/10 **and** 108-132 Ω across 6/12, i.e. one terminator per bus on each of circuits 2 and 3. **[H]** (LAN-195, LAN-218).
+**The gateway's own pinout, for completeness:** M90 (`TH12FW-NH`, white, 12-way) — pin 1 = CAN 1 H (L), pin 7 = CAN 1 L (P); pin 4 = CAN 2 H (L), pin 10 = CAN 2 L (R); pin 6 = CAN 3 H (L), pin 12 = CAN 3 L (R); pin 3 = battery (BG) via a 5 A fuse; pin 9 = ignition (G) via a 10 A fuse; pins 5 and 11 = ground (B). **[H]** (LAN-229 connector table, drawing `AAMIA4427GB`; LAN-227 physical values). Its branch-line check on the circuit-1 side reads **54-66 Ω** across M90 1/7 — i.e. **no** terminator on circuit 1. **[H]** (LAN-195).
 
-*That last detail also corrects a smaller point in the CAN companion:* that document says the gateway "terminates both ends of the circuit-2 segment" at 4/10 and 6/12. In fact 4/10 is circuit 2 and 6/12 is **circuit 3** — the gateway terminates the *far end* of two separate buses, not both ends of one. **[XD]**, **[H]**.
+### 2.4.1 **[CORRECTED AGAIN]** "Circuit 2" and "circuit 3" are two *ends* of one bus, not two buses
+
+This corrects an error I introduced in the first version of this report, and it is worth recording rather than quietly fixing, because it is the same species of mistake as the one that produced the original gateway error: **reading a pin table and inferring topology from it.**
+
+**What I claimed first:** that 4/10 is "circuit 2" and 6/12 is "circuit 3", therefore the gateway terminates "the far end of two separate buses."
+
+**Why that is wrong — three independent tests, all from the FSM:**
+
+1. **The two branch-line procedures are of different *kinds*.** The circuit-1 procedure is headed "CHECK HARNESS **FOR OPEN CIRCUIT**" and measures **resistance** (108-132 Ω would indicate a break). The circuit-2 procedure is headed "CHECK HARNESS **CONTINUITY**" and measures **continuity** — "Existed" across M90 **4-6** and "Existed" across M90 **10-12**. **[H]** (LAN-195 vs LAN-196). A continuity test only makes sense if pins 4 and 6 are *two ends of the same conductor*. If they were two different buses, "continuity existed" would be the fault, not the pass condition.
+2. **The bus is unbroken from end to end.** The gateway wiring drawing puts the gateway, the sonar unit, the differential-lock unit, the around-view unit and the **DLC** all on *one* pair, with the DLC at pins **12/13** — the same 12/13 the circuit-2 termination procedure measures at 54-66 Ω. **[H]** (LAN-88 drawing `AAMWA1966GB`; LAN-218).
+3. **The termination figures are two halves of one number.** LAN-218 measures **4/10 = 108-132 Ω** *and* **6/12 = 108-132 Ω**. Two 120 Ω resistors in series, measured from the midpoint between them, is exactly 240 Ω — but each half reads 108-132 Ω, and the pair straddles one bus with the DLC tapped at its middle. That is one bus terminated at both ends **by the gateway**, which is physically what "the gateway sits in the middle of the bus" means. **[H]** for the numbers; **[M]** for the series-resistance reading.
+
+**So the correct model is:** the diesel's body sub-bus is a **single** bus, and the gateway is **in the middle of it**, terminating both of its own ends — pins 1/7 facing the powertrain side (circuit 1, no terminator there) and pins 4/10 + 6/12 facing the body side. The FSM numbers the two halves of that body bus "circuit 2" and "circuit 3" because it addresses them separately for diagnosis, not because they are electrically distinct networks. **[H]** for the pin and continuity facts; **[M]** for the "one bus, two halves" synthesis — the FSM never draws it as a single line.
+
+**On the naming:** "circuit 3" is the **FSM's own term**, not mine — LAN-227 lists "CAN-H (CAN communication circuit 3)" and "CAN-L (CAN communication circuit 3)" for M90 pins 6 and 12, and the connector table abbreviates them "CAN 3 H"/"CAN 3 L". **[H]**. But the FSM is inconsistent about it: the only *diagnostic procedure* that touches pins 6/12 is titled "CGW BRANCH LINE CIRCUIT (**CAN COMMUNICATION CIRCUIT 2**)" and tests 4-6 / 10-12 together, and **there is no "CAN COMMUNICATION CIRCUIT 3" procedure anywhere in the 1,618-page LAN section** — I searched the whole file and the phrase occurs only on LAN-227. **[H]** for the absence. So the FSM names a circuit 3 in its pin table and then never diagnoses it separately, which is itself evidence that it is a half of circuit 2 rather than a network of its own.
+
+*This also corrects the CAN companion a second time, in the opposite direction from my first correction.* That document said the gateway "terminates both ends of the circuit-2 segment" — **that was right**, and my "two separate buses" correction of it was wrong. The useful refinement is narrower: the two ends are *addressed* as circuit 2 (4/10) and circuit 3 (6/12), and the FSM's own procedure proves they are continuous with each other. **[XD]**, **[H]** for the continuity test; **[M]** for the synthesis.
 
 ### 2.5 What the BCM sends and receives on the bus
 
@@ -725,6 +742,7 @@ A second rendering of the same drawing gives a different reading — "Top row, l
 13. **Whether the ITS circuit's DLC pins 12/13 are physically present but dead on a non-ADAS VK56VD truck**, or absent. TYPE 23's section tests 6/14 only.
 14. **The ADAS control unit's exact ITS termination pin pairing.** The termination procedure (LAN-220) gives two pairs at 108-132 Ω — rendered as "(2, 18)" and "(5, 6)" — but the ITS wiring drawings' pin numbers for the ADAS unit came out differently again in each rendering I could read (18/6 on one, 10/9 and 5/2 on another). The extracted drawings are mutually inconsistent and I could not resolve which pin set is correct. **The fact that the ADAS unit terminates the ITS circuit at both ends (two pairs, 108-132 Ω each) is [H]; the pin numbers are unverified.**
 15. **Whether a CAN gateway can be retrofitted or deleted across the HT/XD boundary.** Not addressed by any source; the configuration list has no gateway item, so presumably not — **[L]**.
+16. **Whether the diesel body sub-bus is physically one bus or two.** I concluded one bus addressed as "circuit 2" and "circuit 3" (§2.4.1), on the strength of the continuity test at M90 4-6 / 10-12 and the fact that no separate circuit-3 diagnostic procedure exists. But **the FSM never draws it as a single line** — the gateway drawing (LAN-88) shows one pair of bus conductors, and the pin table names two circuits. If Nissan intends two electrically distinct segments that happen to be continuous when the gateway is fitted, the label would be literal rather than diagnostic. **[M]** — and it does not affect the VK56VD truck this report is about, which has neither.
 
 ---
 

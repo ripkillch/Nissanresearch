@@ -311,7 +311,7 @@ What the FSM's CAN specification chart shows, and the split is decisive:
 | Engine | **Cummins Diesel** | **VK56VD** |
 | CAN system types | 1 – 22 | 23 – 34 |
 | `CAN gateway` row present? | **Yes** (in both control-unit tables) | **No** |
-| Circuit 2 / circuit 3 split? | Yes | **No** |
+| Circuit 2 / circuit 3 split? | Yes — diagnostic halves of **one** sub-bus, not two networks | **No** |
 | `CAN communication circuit 2` procedures? | Yes | **No** |
 
 **[H]** — [2017 Titan FSM LAN](https://jdmfsm.info/Auto/Japan/Nissan/Titan/A61%20Titan%20(2016-2017)/2017%20Titan%20A61%20Service%20Manual%20USDM%20(SM17EA0A61U0)/LAN.pdf), SPECIFICATION CHART A (LAN-69) and SPECIFICATION CHART B (LAN-72). Every "CAN GATEWAY SYSTEM" page in the manual is titled "WITH Cummins 5.0L", and the SEC legend binds the gateway to code `[V4]` = "WITH CAN GATEWAY SYSTEM AND CUMMINS 5.0L".
@@ -324,7 +324,7 @@ What the FSM's CAN specification chart shows, and the split is decisive:
 **Two consequences that matter:**
 
 1. **The DLC is on the one bus, alongside the ECM — there is no gateway between them.** OBD diagnostics reach the ECM directly, and an OBD tap at pins 6/14 is a direct powertrain-bus tap. **[H]**
-2. **On the diesel there is genuinely a gateway, and it terminates two separate buses** (4/10 and 6/12, each 108-132 Ω). If you are working on an XD diesel, the diesel network applies; on a VK56VD it does not. **[H]**
+2. **On the diesel there is genuinely a gateway, and it sits in the middle of one body sub-bus, terminating both of its own ends** (108-132 Ω at 4/10 and at 6/12 — two 120 Ω resistors in series, measured from between them). The FSM's "circuit 2" and "circuit 3" labels are diagnostic halves of that one sub-bus, not separate networks: the circuit-2 procedure is a **continuity** test expecting "Existed" across 4-6 and 10-12, which only makes sense if they are the same conductor. If you are working on an XD diesel, the diesel network applies; on a VK56VD it does not. **[H]**
 
 **On the "gateway blocks the OBD port" folklore — resolved.** A 2021 r/CarHacking thread about a **2009** Titan has a commenter saying "I know newer Titans have a gateway module that sits behind the center console. I was unable to see any CAN data at the OBD port there, but tapped into the output of the gateway." **[M]** ([r/CarHacking oeoloi](https://www.reddit.com/r/CarHacking/comments/oeoloi/not_getting_any_data_from_can/)). **On a gasoline 2017 A61 there is no gateway module at all**, so nothing can block the port; if you see nothing at 6/14, suspect the DLC branch line (which fails silently), the ignition state, or a wiring fault. The 2021 comment most likely refers to the **diesel** truck, which genuinely has a gateway. **[H]** for the topology; **[M]** for the diagnosis of the forum report. Full detail in `2017-titan-vk56-can-protocols.md` §2.3.
 
