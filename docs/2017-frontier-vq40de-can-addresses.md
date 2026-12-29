@@ -1,0 +1,337 @@
+# 2017 Nissan Frontier D40 / VQ40DE — CAN Bus and Diagnostic Protocol Reference
+
+**Scope.** A focused companion to `2017-frontier-vq40de-ecu.md`, covering only the communication layer: the physical bus, the diagnostic generations, the confirmed CAN identifiers and their observed behaviour, OBD addressing, the Service 22 DID set, and the CAN-related DTCs. Where the main report says "500 kbps, 11-bit, 7E0/7E8" and moves on, this document shows the evidence and gives the addresses.
+
+**How to read confidence.** **[H]** high, **[M]** medium, **[L]** low. "Unverified" means no public source and no guess.
+
+**What is new here versus the main report.** The main report asserted the CAN basics from the FSM and a 31-ID capture. This document (a) parses that capture frame by frame, (b) gives a complete ID table with observed rates, DLCs and byte ranges, (c) identifies the rolling counters and their moduli — which is the thing you need before you can replay or inject any of these frames, (d) reconciles the capture against the one public 2017-Nissan DBC and states exactly where that DBC does not fit, and (e) lists the CAN DTC set with the units each one implicates.
+
+---
+
+## 1. Physical layer
+
+### 1.1 Bus parameters
+
+| Property | Value | Confidence |
+|---|---|---|
+| Bit rate | **500 kbps** | **[H]** — three independent sources: the capture file header (`***CHANNEL 1 - Canary1 - 500000 bps***`), Racelogic's D40 database ("The CAN bus must be configured at a baud rate of 500k"), and the FSM's ISO 15765-4 statement |
+| Identifier width | **11-bit standard only** | **[H]** — 36,649 frames in the capture, **zero** extended frames |
+| Physical pins at the DLC | **CAN-H = J1962 pin 6, CAN-L = pin 14** | **[H]** (Racelogic D40 PDF; ISO 15765-4) |
+| Protocol | **ISO 15765-4 / SAE J1979** for legislated diagnostics; Nissan's "Diag on CAN" for enhanced | **[H]** — the 2010 D40 EC section states "ISO15765-4 is used as the protocol" |
+| Termination | **two** resistors, in the **ECM** and the **IPDM E/R** | **[H]** — FSM LAN-89: "ECM and IPDM E/R have a termination circuit" |
+| Termination resistance, ECM side | **108-132 Ω** measured across **ECM terminals 114 (CAN-H) and 113 (CAN-L)**, connectors disconnected | **[H]** — FSM LAN-89 |
+| Termination resistance, IPDM side | **108-132 Ω** measured across **IPDM E/R terminals 39 and 40** | **[H]** — FSM LAN-89 |
+
+**Sources:** [2016 Frontier D40 FSM LAN section](https://jdmfsm.info/Auto/Japan/Nissan/Frontier/D40%20Frontier%20Navara%20(2005-2016)/2016%20Frontier%20D40%20Service%20Manual%20USDM%20(SM16EA0D40U0)/LAN.pdf); [Racelogic Nissan Frontier (D40) 2004-2021 CAN database](https://www.racelogic.co.uk/_downloads/vbox/Vehicles/Other/Docs/Nissan-Frontier%20(D40)%202004-2021.pdf); [rusefi 2017 Frontier CAN log](https://raw.githubusercontent.com/rusefi/rusefi_documentation/master/OEM-Docs/Nissan/2017-frontier/2017_Frontier_FWD.log); [2010 Frontier D40 FSM EC section](https://jdmfsm.info/Auto/Japan/Nissan/Frontier/D40%20Frontier%20Navara%20(2005-2016)/2010%20Frontier%20D40%20Service%20Manual%20USDM%20(SM0E-1D40U0)/EC.pdf).
+
+### 1.2 The Mexico exception — and why it matters for pinouts
+
+The FSM gives **two different ECM CAN pin pairs depending on destination**:
+
+| Variant | CAN-H | CAN-L | Confidence |
+|---|---|---|---|
+| **VQ engine models except for Mexico** | ECM **114** | ECM **113** | **[H]** (FSM LAN-89) |
+| **VQ engine models for Mexico** | ECM **94** | ECM **86** | **[H]** (FSM LAN-89) |
+
+**Those Mexico numbers (94/86) are the classic 121-pin layout**, which is what the rusEFI 121-pin page documents for every 2004-2015 Nissan V6/V8 ("CAN is on 86 (low) and 94 (high), K-line diagnostics on 85") **[H]** ([rusEFI 121-pin variations](https://wiki.rusefi.com/Nissan-121-variations/)). So the FSM is quietly telling you that **the Mexican-market VQ40DE Frontier kept the old 121-pin ECM** while the US/Canada truck moved to the 128-terminal three-connector unit.
+
+**Practical consequence:** if you are handed a Frontier ECM and the CAN pins are 86/94, you have the older 121-pin unit and the 128-terminal pinout in the main report does not apply. If they are 113/114, you have the 2016-2017 US unit. **[H]** for the pin pairs, **[M]** for the "Mexico = 121-pin" identification (it is the only reading consistent with both documents, but neither states it outright).
+
+### 1.3 ECU-side terminals for the 2017 US truck
+
+From the Mitchell transcription and the FSM E55 end view, agreeing:
+
+| Function | Terminal | Wire | Confidence |
+|---|---|---|---|
+| **CAN-H** | **E55 pin 114** | BLU | **[H]** |
+| **CAN-L** | **E55 pin 113** | PNK | **[H]** |
+| **K-LINE** | **E55 pin 104** | PPL | **[H]** |
+| Ignition switch input | E55 pin 109 | WHT/RED | **[H]** |
+| Battery + (hot at all times) | F73 pin 26 | RED/BLK | **[H]** |
+| ECM relay output | F57 pin 49 | GRY | **[H]** |
+| ECM relay coil drive | F73 pin 31 | BRN | **[H]** |
+| Grounds | F73 12, F73 16, E55 123, 124, 127, 128 | BRN/PPL/GRY/BLK/BRN | **[H]** |
+
+**Source:** [rusefi 2017 Frontier VQ40DE ECM pinout](https://github.com/rusefi/rusefi_documentation/blob/master/OEM-Docs/Nissan/2017-Nissan-Frontier-VQ40DE-ECM-pinout.md), transcribed from Mitchell diagrams 561664-561668; corroborated by the FSM E55 connector end view.
+
+**Note the K-line is still physically present on pin 104** even though the truck is a CAN vehicle. **[H]** That is normal for this generation — the FSM's DDL table keeps a DDL2/K-LINE row alongside Diag-on-CAN **[H]** — but I found no evidence that anything on a 2017 US truck actually uses it for diagnostics. Treat it as a vestigial fallback, not a working path. **[M]**
+
+---
+
+## 2. The diagnostic generations
+
+| Generation | Harness | Speed | Used on a 2017 D40? | Confidence |
+|---|---|---|---|---|
+| **Consult-I / DDL1** | `Tx Rx` pair | 9600 baud, 153.6 kHz clock (legacy) | **No.** The FSM's DDL1 row is a Tx/Rx pair "for trouble diagnosis" with CAN carrying control — a different thing from the 1989-2000 14-pin DDL1 | **[H]** for the FSM row, **[H]** that the legacy bus is absent |
+| **Consult-II / DDL2** | `K-LINE` | 10,400 bps KWP2000 | **Physically present** (E55-104) but the FSM describes it as diagnosis-only with CAN doing control. No evidence of live use | **[H]** for presence, **[M]** for "not used" |
+| **Consult-III plus / Diag on CAN** | `CAN-H CAN-L` | **500 kbps, 11-bit** | **Yes — this is the path** | **[H]** |
+
+The FSM's own table, verbatim:
+
+```
+| Name        | Harness     | Description                                                              |
+| DDL1        | Tx Rx       | It is used for trouble diagnosis. (CAN-H and CAN-L are used for controlling) |
+| DDL2        | K-LINE      | It is used for trouble diagnosis. (CAN-H and CAN-L are used for controlling) |
+| Diag on CAN | CAN-H CAN-L | It is used for trouble diagnosis and control.                             |
+```
+
+**[H]** — [2016 Frontier FSM LAN, "DIAG ON CAN : System Description"](https://jdmfsm.info/Auto/Japan/Nissan/Frontier/D40%20Frontier%20Navara%20(2005-2016)/2016%20Frontier%20D40%20Service%20Manual%20USDM%20(SM16EA0D40U0)/LAN.pdf). The parenthetical "CAN-H and CAN-L are used for controlling" on the DDL1 and DDL2 rows is Nissan's way of saying those lines are *diagnostic-only* channels that coexist with a CAN bus that does the actual control work.
+
+---
+
+## 3. OBD addressing
+
+| Item | Value | Confidence |
+|---|---|---|
+| Physical request, engine ECM | **`0x7E0`** | **[H]** |
+| Physical response, engine ECM | **`0x7E8`** | **[H]** |
+| Functional (broadcast) request | **`0x7DF`** | **[H]** |
+| Physical request, TCM | `0x7E1` → response `0x7E9` | **[M]** — the standard ISO 15765-4 pairing; not confirmed on this vehicle by a capture |
+| Addressing format | **normal 11-bit**, not normal-fixed 29-bit (`18DA…`) | **[H]** — zero extended frames in the capture, and every Pelican parameter is filed as `7E0 → 7E8` |
+
+**Sources:** ISO 15765-4:2005 §6.3.1.2 for the 11-bit-vs-29-bit requirement ([copy](https://testerpresent.com.au/DiagInfo/ISO%2015765-4%202005E.pdf)); [Cross-Manufacturer Scan Tool Implementation Reference §7.2, §14.6](https://testerpresent.com.au/DiagInfo/Scan_Tool_Cross_Manufacturer_Implementation_Reference.pdf) for the Nissan `7DF`/`7E0`/`7E8` table; [Pelican Frontier parameter list](https://pelican.clutch.engineering/cars/nissan/frontier/parameters) for `Module 7E0 → 7E8 Engine` on this exact vehicle.
+
+---
+
+## 4. The confirmed 11-bit identifier set
+
+### 4.1 Capture provenance and method
+
+- **File:** `2017_Frontier_FWD.log`, published by the rusEFI project in its OEM-Docs folder **[H]** ([raw file](https://raw.githubusercontent.com/rusefi/rusefi_documentation/master/OEM-Docs/Nissan/2017-frontier/2017_Frontier_FWD.log)).
+- **Logger:** BUSMASTER 3.2.2, channel "Canary1", **500000 bps**, session start 2 July 2024 15:22:33.750 **[H]** (file header).
+- **Size and shape:** **36,649 frames over 24.16 s**, **31 unique identifiers**, **all standard 11-bit**, **zero extended frames**, **zero transmit frames** — a pure listen-only broadcast capture, not a diagnostic session **[H]** (parsed for this document).
+- **Direction:** all `Rx`. There is no `7Ex` traffic anywhere in the file, which confirms no tester was present **[H]**.
+
+**This is the only public raw CAN capture of a 2017 Frontier that I could find.** **[H]** for the negative — I checked the rusefi OEM-Docs Nissan folder, opendbc, ElDominio/CANBUSlogs and mitchdetailed's log repo.
+
+### 4.2 Complete identifier table
+
+Rates are frames per second over the 24.16 s window. "Distinct vectors" is the count of unique 8-byte payloads observed — a low number means the frame is largely static in this capture, which is a strong hint it carries a status flag rather than a measurement.
+
+| ID | Dec | Rate (Hz) | DLC | Distinct payloads | Byte range (min-max per byte) | Read |
+|---|---|---|---|---|---|---|
+| `0x002` | 2 | **100.00** | 5 | 709 | `173-245, 255, 0-7, 7, 0-255` | high-rate, byte4 is a rolling counter |
+| `0x042` | 66 | 10.02 | 6 | **4** | `0,0,0,0,0, 0-12` | near-static; slow-varying byte 5 |
+| `0x352` | 850 | 97.64 | 7 | 721 | `47-73, 3-244, 0-255, 0-20, 0-200, 235-255, 32-240` | multi-signal; byte5 near-constant 235-255 |
+| `0x372` | 882 | **100.04** | 8 | **48** | `255, 231, 28, 17-170, 0-15, 0, 0, 0` | byte4 is a **4-bit counter**; bytes 0-2 are fixed |
+| `0x374` | 884 | **100.04** | 7 | 1780 | `0, 0-155, 0-3, 0-255, 0, 0, 0-15` | byte6 is a **4-bit counter**; byte3 is the live signal |
+| `0x375` | 885 | 100.04 | 6 | **3** | `0, 0-16, 0, 0-1, 0, 120` | essentially static in this capture |
+| `0x384` | 900 | 97.64 | 8 | 2106 | `17-38, 0-255, 50-64, 2-244, 1-255, 0-30, 48-255, 16-17` | rich multi-signal; byte6 is a **byte counter** |
+| `0x386` | 902 | 97.64 | 8 | 502 | `255, 0, 0, 0, 0-24, 16-31, 0-64, 0-255` | byte5 is a **5-bit counter (mod 32)** |
+| `0x421` | 1057 | 99.79 | 5 | **16** | `15-255, 254, 0, 34, 0` | **byte0 high nibble is a mod-16 counter**, low nibble always `0xF` |
+| `0x505` | 1285 | 97.64 | 8 | 187 | `232, 0, 17-38, 0-255, 0, 0, 89-90, 0` | mirrors `0x384`'s bytes 0 and 3 |
+| `0x533` | 1331 | 49.96 | 6 | **1** | `255, 252, 255, 0, 255, 255` | **constant** for the whole capture |
+| `0x534` | 1332 | 49.96 | **1** | **1** | `64` | **single-byte, constant** — a heartbeat/flag |
+| `0x581` | 1409 | **50.00** | 8 | **4** | `255, 224, 0, 24, 0, 0, 255, 224-227` | near-static with a slow counter in byte7 |
+| `0x640` | 1600 | 49.96 | 8 | 378 | `2, 97-178, 0, 0, 0-2, 0-255, 55-102, 0` | byte1 and byte5 are the live signals |
+| `0x644` | 1604 | **50.00** | 8 | 702 | `0-4, 0-254, 0-4, 0-254, 0-2, 0-255, 0-255, 0-255` | **byte6 is a mod-256 counter**; bytes 0-3 are four 16-bit signals |
+| `0x645` | 1605 | **50.00** | 8 | 719 | `0-4, 0-254, 0-4, 0-254, 0, 0, 0-255, 0-255` | **byte6 is a mod-256 counter**; same structure as `0x644` |
+| `0x658` | 1624 | **50.00** | 8 | 1118 | `118-133, 7-248, 0-255, 127-143, 15-255, 160, 0-21, 0` | dense multi-signal; byte5 constant `0xA0` |
+| `0x734` | 1844 | **99.96** | 8 | **1** | `0,0,0,0,0,0, 21, 204` | **constant** — `00 00 00 00 00 00 15 CC` |
+| `0x852` | 2130 | 25.00 | 8 | 220 | `0-2, 0-255, 0, 0, 0, 0-24, 4-20, 0` | 25 Hz body signal |
+| `0x853` | 2131 | 25.00 | 7 | 148 | `0-2, 0-253, 0, 0, 0, 0, 96` | byte6 constant `0x60` |
+| `0x856` | 2134 | 10.06 | 8 | **1** | `1, 64, 0, 0, 2, 0, 0, 0` | **constant** |
+| `0x861` | 2145 | 10.14 | 8 | **2** | `193, 3, 0, 0, 0-16, 0, 0, 0` | essentially static |
+| `0x901` | 2305 | 10.02 | 7 | **1** | `132, 0, 0, 0, 0, 0, 0` | **constant** |
+| `0x1057` | 4183 | 17.09 | 3 | **5** | `0-32, 0, 0` | 3-byte, low-entropy |
+| `0x1361` | 4961 | 9.77 | 8 | 213 | `124, 0-255, 0, 128, 0, 2, 128, 255` | mostly fixed header bytes |
+| `0x1376` | 4982 | 9.98 | 4 | 24 | `81-82, 16-67, 0-82, 0` | 4-byte |
+| `0x1408` | 5128 | 9.77 | 8 | 117 | `0-2, 0-255, 64, 0-6, 0, 48, 0, 25` | mostly fixed |
+| `0x1477` | 5239 | 10.02 | 8 | **1** | `64, 2, 50, 197, 0, 12, 0, 0` | **constant** — `40 02 32 C5 00 0C 00 00` |
+| `0x1549` | 5449 | 10.02 | 8 | **1** | `0, 6, 0, 0, 0, 0, 32, 0` | **constant** |
+| `0x1573` | 5491 | 9.98 | 6 | **1** | `50, 128, 255, 29, 0, 0` | **constant** — `32 80 FF 1D 00 00` |
+| `0x1762` | 5986 | 9.77 | 8 | 130 | `0, 0, 60-63, 0-15, 0-234, 132-172, 0, 0` | 10 Hz, two live signals |
+
+**All figures in this table are [H]** — they are direct measurements from the published log, not inferences.
+
+### 4.3 What the counters tell you (the practically important part)
+
+Five frames carry a rolling counter, and the moduli are not all the same. **This matters for any replay, injection, or gateway-emulation work**, because a receiver that validates the counter will reject a replayed frame that skips a value. **[H]** for the counter positions and moduli; **[M]** for the claim that receivers validate them (that is how Nissan E2E protection normally works, but nobody has published the check for this vehicle).
+
+| ID | Counter location | Modulus | Note |
+|---|---|---|---|
+| `0x372` | byte 4 | **16** | bytes 0-2 are fixed `FF E7 1C` in this capture |
+| `0x374` | byte 6 | **16** | byte 3 carries the live value |
+| `0x386` | byte 5 | **32** | ranges 16-31 only in this capture, i.e. it wrapped mid-window |
+| `0x644` | byte 6 | **256** | increments by exactly 1 across the whole capture |
+| `0x645` | byte 6 | **256** | same |
+| `0x421` | **byte 0, high nibble** | **16** | low nibble is always `0xF`, so byte0 = `(n<<4) \| 0x0F` |
+| `0x384` | byte 6 | **256** | plus byte 7 appears to be a separate slow counter (16-17) |
+| `0x581` | byte 7 | — | slow (224→227 over 24 s), not a per-frame counter |
+| `0x002` | byte 4 | **256** | but the sequence is **not monotonic** — see §4.4 |
+
+The `0x421` case is the neatest illustration that Nissan packs counters into nibbles: byte 0 walks `0x1F, 0x2F, 0x3F, 0x4F, 0x5F, 0x6F, 0x7F, 0x8F, 0x9F, 0xAF …` at 100 Hz. **[H]** If you were looking for a checksum, you would waste a long time on that byte.
+
+### 4.4 Where the public DBC fits — and where it does not
+
+The only public 2017-era Nissan DBC is `nissan_2017.dbc`, added to opendbc in July 2019 with the commit message **"Tested on a Nissan X-Trail 2017"**. **[H]** ([commit e1955ba](https://gitea.interbiznw.com/rusefi/opendbc/commit/e1955ba06e3308dbbfb4bcda78d0e6495bc9ff7e.diff)). Its definitions for the IDs that appear in the Frontier capture:
+
+| ID | DBC message | DBC signals | Does it decode on the Frontier capture? |
+|---|---|---|---|
+| `0x644` | `Speed_1` | `Speed_FR` bit 7, 16-bit, ×0.0118; `Speed_FL` bit 23; `Speed_Vehicle` bit 39, ×0.0245 | **Plausible in structure, not confirmable here.** The capture is stationary, so bytes 0-3 read 0 and the scaling cannot be checked. **Bytes 6-7 are not defined by the DBC at all** — and those are exactly where the Frontier's mod-256 counter sits. **[M]** |
+| `0x645` | `WheelspeedRear` | `RR` bit 7 ×0.00555; `RL` bit 23 | Same: structure matches, values unverifiable stationary. **Byte 6 counter is undefined in the DBC.** **[M]** |
+| `0x002` | `SteeringWheel` | `Steering_Angle` bit 0, 16-bit **signed**, ×−0.1; `Steering_RateChange` bit 23; `Always_07` bit 31 | **Does not decode.** The Frontier's `0x002` is **5 bytes**, not 8, and its byte 4 is a non-monotonic counter. Applying the DBC yields a constant "angle" of −844.9° on a parked truck. **Byte 4 is undefined by the DBC.** **[H]** that it fails |
+| `0x384` | `Maybe_PowerInfo` | `RequestedAccel` bit 23, 12-bit signed; `EnginePower` bit 27, 12-bit signed; timer bit 48 | **Unverified.** The Frontier's `0x384` has a byte counter at byte 6 and a second slow counter at byte 7; the DBC's "timer at bit 48" is in the same neighbourhood but is described as 4-bit, not 8. **[L]** |
+| `0x372` | `Maybe_Gear_Selector` | `Counter` bit 32, 4-bit | **Matches.** Frontier byte 4 is a mod-16 counter at 100 Hz. **[H]** |
+| `0x374` | `Maybe_Motor_RPM_or_Speed` | `Counter` bit 48 (revised from 51), 4-bit | **Matches in spirit** — Frontier has a mod-16 counter, but at **byte 6**, not bit 48/51. The revision history shows this field was itself corrected once. **[M]** |
+| `0x300` | `STEER_TORQUE` | 2 bytes, torque + driver-touching flag | **Absent from the Frontier capture entirely.** **[H]** |
+| `0x1CB`, `0x1CC`, `0x29A`, `0x353` | `Maybe_RegenBraking`, `Maybe_Brake_Related`, `WheelspeedFront`, `SPEED_RELATED` | — | **None appear** in the 31-ID Frontier set. **[H]** |
+
+**Conclusion, stated plainly:** `nissan_2017.dbc` is **not** a Frontier D40 database. It was built on an X-Trail, its author labels most messages "Maybe_", it defines 8-byte `0x002` where the Frontier sends 5, and it omits the counters that the Frontier actually uses. It is useful as a **naming hint** for `0x644`/`0x645`/`0x372`/`0x374` and worthless as a decoder. **[H]** for every row above; **[M]** for any claim that a given Frontier ID means what the DBC says.
+
+**The one thing the DBC does prove:** the overlap of `0x002`, `0x372`, `0x374`, `0x384`, `0x644`, `0x645` between a 2017 X-Trail and a 2017 Frontier is real and specific. Nissan reused this identifier block across 2017 platforms. **[M]**
+
+### 4.5 What is *not* in the capture
+
+- **No `0x7E0`/`0x7E8`/`0x7DF`.** The capture is listen-only with no tester present. **[H]**
+- **No diagnostic session, no Service 22 response, no ISO-TP multi-frame.** **[H]**
+- **No 29-bit frames.** **[H]**
+- **No IDs above `0x1762`.** The highest observed is `0x1762`; the set is concentrated below `0x900` with a thin tail of body IDs up to `0x1762`. **[H]**
+
+**So the capture confirms the physical layer and gives a starting ID map, and it confirms nothing about which module sends what.** Any ID→module assignment remains **unverified**.
+
+### 4.6 A structural observation worth flagging
+
+Three pairs of IDs look like they carry the same underlying signals in two different framings:
+
+- `0x384` byte 0 = `17-38`, byte 3 = `2-244`; **`0x505` byte 2 = `17-38`, byte 3 = `0-255`** — the same two values, offset by two byte positions.
+- `0x384` byte 7 = `16-17`; `0x505` byte 6 = `89-90`; both advance slowly.
+- `0x852` byte 6 = `4-20` and `0x853` byte 6 = `96` (constant).
+
+**My reading:** `0x505` is very likely a re-framed copy of `0x384`'s payload, or both are published by the same module for two different consumers (e.g. one for the cluster, one for the ABS/VDC unit). **[L]** — this is pattern-matching on byte ranges in a stationary capture, and it would take a moving capture to confirm.
+
+The same caution applies to `0x002` byte 4, which cycles `0..255` at 100 Hz but **out of order** (…246, 231, 24, 9, 58, 43, 92, 77, 126, 111, 144…). That is not a counter and not a checksum in any obvious sense; it looks like a **pseudo-random or rolling value**, possibly part of an anti-replay scheme. **[L]** — flagged as an anomaly, not explained.
+
+---
+
+## 5. Enhanced diagnostics: the Service 22 DID set
+
+Nissan's enhanced diagnostics on this generation are UDS-shaped but not strict ISO 14229: `22` ReadDataByIdentifier with manufacturer DIDs, over `7E0`/`7E8`. **[H]** for the addressing; **[M]** for "not strict ISO 14229" (the tool vendors file this generation under "Gen1 CAN", not under their UDS modules).
+
+| DID | Request | Parameter | Decode | Confidence |
+|---|---|---|---|---|
+| `0x1101` | `22 11 01` | Engine coolant temperature | `val − 50` °C | **[H]** |
+| `0x1117` | `22 11 17` | Calculated load | `val × 100/255` % | **[H]** |
+| `0x111F` | `22 11 1F` | Engine oil temperature | `val − 50` °C | **[H]** |
+| `0x1201` | `22 12 01` | Engine speed | 16-bit, `val × 12.5` rpm | **[H]** |
+| `0x1103` | `22 11 03` | Battery voltage (engine module) | — | **[H]** — confirmed on this vehicle by Pelican, and independently named in the RomRaider CAN-logging thread as a known-good probe ("Try sending a request for `22 11 03`, that'll give you battery voltage back") |
+| `0x114E` | `22 11 4E` | A/F ratio, bank 1 sensor 1 | — | **[M]** |
+| `0x130A`, `0x130C` | `22 13 0A`, `22 13 0C` | 16-bit values (0x130C in the RPM/MAF family) | — | **[M]** |
+| `0x112D`, `0x112E` | `22 11 2D`, `22 11 2E` | 8-bit values | — | **[M]** |
+
+**Sources:** [Pelican Frontier parameters](https://pelican.clutch.engineering/cars/nissan/frontier/parameters) and [Pelican Nissan/Infiniti Service 22 index](https://pelican.clutch.engineering/cars/nissan-infiniti/parameters) for the DIDs and formulas; [RomRaider Nissan CAN Logging t=18098](https://www.romraider.com/forum/viewtopic.php?f=65&start=30&t=18098) for `22 11 03` as a known-good probe.
+
+**Honest caveat on the DID list:** Pelican's own dataset marks several of these **"Tester needed for 2004 to 2008, 2013 to 2017, 2022 to 2023"** — meaning **the 2017 model year is specifically flagged as unconfirmed** for those DIDs. **[H]** The ones I would rely on for a 2017 are the ones with a real decoded reply recorded (`0x1201`, `0x1101`, `0x1103`); the rest are **[M]**.
+
+**Negative response codes are the useful diagnostic here.** A `7F 22 31` means the DID does not exist or is not supported in the active session; `7F 22 33` means it exists but needs security access; `7F 22 22` means a condition (like engine running) is not met. **[H]** for the NRC meanings ([DBC Utility UDS DID scanning](https://dbcutility.com/blog/uds-did-scanning-oem-data/)); **[M]** for which ones a Frontier actually returns, since nobody has published a DID sweep for this vehicle.
+
+**And the security picture for reads:** on SH7058/SH7059, **Mode 23 needs no security access** for ROM reads; only Nissan's manufacturer-specific **Mode 35** does. dschultz, who wrote a working reader: "there is no area of the ROM that requires security access to read… The only read method that requires security access is Nissan's manufacturer specific mode 35." **[H]** ([RomRaider t=18098 p.2](https://www.romraider.com/forum/viewtopic.php?f=65&start=30&t=18098)). That is a materially different situation from the write path, which does need SID 27 (main report §4.1).
+
+---
+
+## 6. CAN-related DTCs, and which units each implicates
+
+| DTC | CONSULT term | Condition | Confidence |
+|---|---|---|---|
+| **U1000** | CAN COMM CIRCUIT | "When ECM is not transmitting or receiving CAN communication signal of OBD (emission-related diagnosis) for **2 seconds or more**" | **[H]** |
+| **U1001** | CAN COMM CIRCUIT | "When a control unit (except for ECM) is not transmitting or receiving CAN communication signal for **2 seconds or more**" | **[H]** |
+| **U1002** | SYSTEM COMM | "When a control unit is not transmitting or receiving CAN communication signal for **2 seconds or less**" | **[H]** |
+| **U1010** | CONTROL UNIT (CAN) | "When an error is detected during the **initial diagnosis** for CAN controller of each control unit" → replace the unit that reported it | **[H]** |
+| **P0607** | (ECM-side twin of U1010) | same condition, ECM flavour → "Replace the control unit indicating U1010 **or P0607**" | **[H]** |
+| **U0101** | LOST COMM (TCM) | ECM not receiving TCM's OBD-related signal for ≥2 s | **[H]** |
+| **U0140** | LOST COMM (BCM) | ECM not receiving BCM's OBD-related signal for ≥2 s | **[H]** |
+| **U0164** | LOST COMM (HVAC) | ECM not receiving front air control / unified meter and A/C amp signal for ≥2 s | **[H]** |
+
+**Sources:** [2016 Frontier FSM LAN section](https://jdmfsm.info/Auto/Japan/Nissan/Frontier/D40%20Frontier%20Navara%20(2005-2016)/2016%20Frontier%20D40%20Service%20Manual%20USDM%20(SM16EA0D40U0)/LAN.pdf), "Condition of Error Detection" and "Self-Diagnosis"; [2010 Frontier FSM EC section](https://jdmfsm.info/Auto/Japan/Nissan/Frontier/D40%20Frontier%20Navara%20(2005-2016)/2010%20Frontier%20D40%20Service%20Manual%20USDM%20(SM0E-1D40U0)/EC.pdf) for the U0101/U0140/U0164 rows.
+
+**The two-second threshold is the single most useful number in this table.** It means a brief bus disturbance — a connector wiggle, a low battery during crank, a module waking up — will set `U1002` but not `U1000`/`U1001`. That distinction is how you separate a real fault from a nuisance code. **[H]** for the thresholds, **[M]** for that diagnostic heuristic.
+
+**`U1010`/`P0607` are the "the silicon is unhappy" codes**, and Nissan's remedy is replacement, not repair — they mean the CAN controller failed its power-on self-test. **[H]** If you see `U1010` on a unit you just bench-flashed, that is a strong signal the flash did not complete correctly.
+
+---
+
+## 7. Who transmits what: the FSM signal chart
+
+The D40 FSM publishes a transmitter/receiver matrix (LAN-53 onward) which is the closest thing to an authoritative ID→function map that exists in public, even though it gives signal *names* rather than CAN IDs.
+
+**From the ECM (T) — received by others (R):**
+
+| Signal | ECM | BCM | TCM | 4WD | HVAC | AV | STRG | DIFF | M&A | ABS | IPDM-E |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Accelerator pedal position | T | | R | | | | | | | R | |
+| Engine speed | T | R | R | R | R | R | | | R | R | |
+| Engine coolant temperature | T | | R | | | | | R | R | | |
+| Engine status | T | R | R | | | | | | | | |
+| Closed throttle position | T | | R | | | | | | | | |
+| ASCD operation / SET lamp / CRUISE lamp / OD cancel | T | | R | | | | | R | | | |
+| Battery voltage | T | | R | | | | | | | | |
+| Cooling fan speed request | T | | | | | | | | | | R |
+| A/C compressor request | T | | | | | | | | | | R |
+| Malfunction indicator lamp | T | | | | | | | R | | | |
+| Wide open throttle position | T | | R | | | | | | | | |
+| Fuel consumption monitor | T | | R | | | | | R | | | |
+| Fuel filler cap warning display | T | | | | | | | R | | | |
+| Power generation command value | T | | | | | | | | | | R |
+| A/T self-diagnosis, input speed, output shaft revolution | R | | T | | | | | | | | |
+
+**From the BCM (T):** door switch, turn indicator, front fog light request, high beam request, horn chirp, day-time running light request, front wiper request, low beam request, position light request, rear window defogger switch, sleep/wake-up, theft warning horn request, ignition switch, stop lamp switch.
+
+**From the TCM (T):** A/T fluid temperature, A/T position indicator lamp, O/D OFF indicator, 4WD shift switch (via 4WD), output shaft revolution.
+
+**From the combination meter / M&A (T):** vehicle speed, fuel level sensor, fuel level low warning, distance to empty, fuel filler warning reset, seat belt buckle switch, overdrive control switch, 1st position switch.
+
+**From STRG (T):** steering angle sensor signal. **From ABS (T):** vehicle speed, stop lamp switch.
+
+**Source:** [2016 Frontier FSM LAN section](https://jdmfsm.info/Auto/Japan/Nissan/Frontier/D40%20Frontier%20Navara%20(2005-2016)/2016%20Frontier%20D40%20Service%20Manual%20USDM%20(SM16EA0D40U0)/LAN.pdf), "CAN Communication Signal Chart". **[H]** for the matrix as printed.
+
+**Two useful readings of this table:**
+
+1. **`Engine speed` is the most widely consumed signal on the bus** — ECM transmits it and BCM, TCM, 4WD, HVAC, AV, M&A and ABS all receive it. If you are looking for the RPM frame in a capture, it is the one that *every* module would care about, which is consistent with it being on a high-rate broadcast ID rather than a per-consumer one. **[M]**
+2. **`Vehicle speed` is transmitted by ABS and received by everything, including the meter.** On the Frontier the combination meter re-transmits a vehicle-speed signal of its own (see the M&A row), so there may be **two** speed frames on the bus — one raw from ABS and one re-published by the cluster. That is a plausible explanation for the `0x644`/`0x645` pair (front and rear wheel speeds) plus a separate vehicle-speed value inside `0x644` byte 4-5. **[L]** — an inference, not a decoded result.
+
+---
+
+## 8. Bench and capture practice for this vehicle
+
+- **A listen-only tap at the DLC works** — the DLC is on the powertrain bus, and the published capture was taken that way at 500 kbps. **[H]**
+- **Use listen-only mode** when capturing: `ip link set can0 type can bitrate 500000 listen-only on`. A misconfigured bitrate produces error frames that other nodes can notice. **[H]** ([fabiobaltieri.com SocketCAN walkthrough](https://fabiobaltieri.com/2013/07/23/hacking-into-a-vehicle-can-bus-toyothack-and-socketcan/))
+- **If you see nothing at the DLC**, check the DLC branch line before suspecting the bus. The FSM is explicit that "when data link connector branch line is open, transmission and reception of CAN communication signals are not affected. Therefore, no symptoms occur" — i.e. **an open DLC branch produces a silent port with a perfectly healthy vehicle**. **[H]** (FSM LAN, "Symptom When Error Occurs")
+- **Bench harness for the ECM:** +12 V to F73-26, switched +12 V to E55-109, ground to E55-123/124 and F73-12/16, CAN-H to E55-114, CAN-L to E55-113. **[M]** — synthesis of the pinout, not a vendor diagram.
+- **Expect the ECM to be quiet on the bench until something wakes it.** The ECM relay is driven by the ECM itself (F73-31 → IPDM E/R), so a bare ECM with no IPDM will not self-power the way you might expect. **[M]**
+
+---
+
+## 9. Explicit gaps
+
+1. **No ID→module mapping is confirmed for any of the 31 broadcast IDs.** The FSM gives signal names and the capture gives IDs; nothing publicly joins the two.
+2. **The `0x002` byte-4 sequence is unexplained.** It cycles 0-255 at 100 Hz but not monotonically. Not a counter, not an obvious checksum.
+3. **Whether `0x505` is a re-framed `0x384`.** Byte-range pattern-matching only.
+4. **The `0x644`/`0x645` scalings cannot be verified** because the only public capture is stationary.
+5. **No moving capture exists publicly**, so no wheel-speed, RPM or pedal frame has ever been confirmed against a known vehicle state on this platform.
+6. **No DID sweep has been published for this vehicle**, so the `0x11xx`/`0x13xx` DID map is assembled from a third-party dataset with explicit "tester needed" flags for 2017.
+7. **No confirmed TCM request/response pair** (`0x7E1`/`0x7E9` is the ISO default, unverified here).
+8. **No evidence the K-line on E55-104 is functional** on a 2017 US truck.
+9. **No public CAN capture of a 2017 Titan** to compare the ID block against, despite the strong suggestion that Nissan reused `0x002`/`0x372`/`0x374`/`0x384`/`0x644`/`0x645` across 2017 platforms.
+10. **The gateway question is unresolved for the D40.** The 2017 Titan has a documented CAN gateway module; the D40 FSM does not describe one, and the capture shows a flat single-bus topology. Whether a D40 has any gateway at all is **unverified**.
+
+---
+
+## 10. Sources
+
+1. [2016 Frontier D40 FSM — LAN section](https://jdmfsm.info/Auto/Japan/Nissan/Frontier/D40%20Frontier%20Navara%20(2005-2016)/2016%20Frontier%20D40%20Service%20Manual%20USDM%20(SM16EA0D40U0)/LAN.pdf) — the DDL1/DDL2/Diag-on-CAN table, the 2-second DTC threshold, the U1000/U1001/U1002/U1010 definitions, the ECM 113/114 and Mexico 94/86 termination pairs, the IPDM 39/40 pair, the "ECM and IPDM E/R have a termination circuit" note, the open-DLC-branch behaviour, and the full CAN communication signal chart.
+2. [2010 Frontier D40 FSM — EC section](https://jdmfsm.info/Auto/Japan/Nissan/Frontier/D40%20Frontier%20Navara%20(2005-2016)/2010%20Frontier%20D40%20Service%20Manual%20USDM%20(SM0E-1D40U0)/EC.pdf) — "ISO15765-4 is used as the protocol"; the U0101/U0140/U0164 lost-communication DTCs.
+3. [rusefi — 2017 Frontier VQ40DE ECM pinout](https://github.com/rusefi/rusefi_documentation/blob/master/OEM-Docs/Nissan/2017-Nissan-Frontier-VQ40DE-ECM-pinout.md) — the 128-terminal F73/F57/E55 layout; CAN-H 114, CAN-L 113, K-LINE 104, IGNSW 109, BATT F73-26, grounds.
+4. [rusefi — 2017 Frontier CAN log](https://raw.githubusercontent.com/rusefi/rusefi_documentation/master/OEM-Docs/Nissan/2017-frontier/2017_Frontier_FWD.log) — **the capture itself.** 500000 bps header, 36,649 frames, 24.16 s, 31 IDs, all 11-bit. Every rate, DLC, byte range and counter in §4.2-§4.3 is measured from this file.
+5. [rusEFI wiki — Nissan 121-pin variations](https://wiki.rusefi.com/Nissan-121-variations/) — CAN-L 86 / CAN-H 94 / K-line 85 on the 121-pin generation, which is what the FSM's "Mexico" pin pair corresponds to.
+6. [Racelogic — Nissan Frontier (D40) 2004-2021 CAN database](https://www.racelogic.co.uk/_downloads/vbox/Vehicles/Other/Docs/Nissan-Frontier%20(D40)%202004-2021.pdf) — "CAN High on pin 6 and CAN low on pin 14"; "The CAN bus must be configured at a baud rate of 500k"; the available signal list (accelerator pedal, brake, engine speed, gear, steering angle, four wheel speeds).
+7. [rusefi/opendbc — nissan_2017.dbc, commit e1955ba](https://gitea.interbiznw.com/rusefi/opendbc/commit/e1955ba06e3308dbbfb4bcda78d0e6495bc9ff7e.diff) — the `Speed_1`/`WheelspeedRear`/`SteeringWheel`/`Maybe_*` definitions and their bit layouts; commit message "Tested on a Nissan X-Trail 2017".
+8. [rusefi/opendbc — commit a1aa3b7](https://gitea.interbiznw.com/rusefi/opendbc/commit/a1aa3b78f7ae9405fcb42fa8f94aa3dae8acb987.diff) — the corrected `SteeringWheel`/`STEER_TORQUE` layouts and the added `Counter` fields, evidence that the DBC's own bit positions were revised once already.
+9. [ISO 15765-4:2005 §6.3](https://testerpresent.com.au/DiagInfo/ISO%2015765-4%202005E.pdf) — the 11-bit-vs-29-bit requirement and the addressing table.
+10. [Cross-Manufacturer Scan Tool Implementation Reference](https://testerpresent.com.au/DiagInfo/Scan_Tool_Cross_Manufacturer_Implementation_Reference.pdf) — the `7DF`/`7E0`/`7E8` 11-bit table; Nissan buses at 500 kbps; UDS-like enhanced services on this generation.
+11. [K-Line / ISO 9141 OEM Bus & ECU Addressing Reference](https://testerpresent.com.au/DiagInfo/K-Line%20-%20ISO%209141%20OEM%20Bus%20%26%20ECU%20Addressing%20Reference.pdf) — Consult-I/II/III generations, 10,400 bps, pins 7/15.
+12. [Pelican — Nissan Frontier parameters](https://pelican.clutch.engineering/cars/nissan/frontier/parameters) — `Module 7E0 → 7E8 Engine`; `22 11 03` battery voltage; `22 11 2D`/`2E`/`13 0A`; the "Tester needed for … 2013 to 2017" flags.
+13. [Pelican — Nissan/Infiniti Service 22 index](https://pelican.clutch.engineering/cars/nissan-infiniti/parameters) — the DID formulas: `0x1201` ×12.5 rpm, `0x1101` −50 °C, `0x1117` ×100/255 %, `0x111F` −50 °C.
+14. [RomRaider — Nissan CAN Logging, t=18098](https://www.romraider.com/forum/viewtopic.php?f=65&start=30&t=18098) — `22 11 03` as a known-good probe; "Mode 23 needs no security access on 7058/7059"; "the only read method that requires security access is mode 35".
+15. [DBC Utility — UDS DID scanning](https://dbcutility.com/blog/uds-did-scanning-oem-data/) — the `7F 22 31/33/22/78` negative-response meanings and the 11-bit diagnostic ID range.
+16. [fabiobaltieri — SocketCAN capture walkthrough](https://fabiobaltieri.com/2013/07/23/hacking-into-a-vehicle-can-bus-toyothack-and-socketcan/) — `listen-only on`, `bitrate 500000`, why a wrong bitrate shows as error frames.
+17. [Racelogic — OBDII port pinout arrangement](https://racelogic.support/motorsport/kb/obdii-port-pinout-arrangement/) — the J1962 pin map including the separate "Nissan CAN I" pins 12/13 that this vehicle does not use.
