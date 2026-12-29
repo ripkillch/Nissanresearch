@@ -106,7 +106,7 @@ Note also that **`NEC033` and `NEC027-098` are both claimed for a 2017 Titan 5.6
 | Claim | Evidence | Confidence |
 |---|---|---|
 | **Renesas SH72533, 2.0 MB flash** | (a) The RomRaider dump row records **FID `7254332`** with checksum class `0x7` — the `7253332` FID/IC token is the SH72533 marker, exactly parallel to `705822`/`705828` for SH7058. **[H]** (b) **PCMflash module 27** is the module for this vehicle and is specified "Hitachi SH72533/2MB", `[RD/WR/CK]`. **[H]** (c) **AltTune** lists the Titan's read method as **"Kess3 Boot 1626"** and **"Clonable: Yes … Must bench read"** — i.e. it is a boot-mode-only part, not OBD. **[H]** (d) **auto-remap** sells a "Hitachi SH72533 ORI file – Nissan Titan 5.6 405hp". **[H]** | **[H]** |
-| **2 MB is the correct full-read size** (`0x200000` = 2,097,152 B) | SH72533 datasheet: "This LSI incorporates **2.0 Mbytes of flash memory (ROM)**", user MAT 2.0 MB + user boot MAT 32 KB. **[H]** | **[H]** |
+| **2 MB is the correct full-read size** (`0x200000` = 2,097,152 B) | Three independent lines: (a) SH72533 datasheet "This LSI incorporates **2.0 Mbytes of flash memory (ROM)**", user MAT 2.0 MB + user boot MAT 32 KB; (b) **`nissutils` carries `FID7254332.ROMsize = 2048*1024U`** — the exact FID from the Titan ROM row, so the size is declared per-calibration in public code; (c) PCMflash module 27 and MMCFlash 103 both specify "SH72533/2MB". Caveat on (b): its author marks the entry **"tentative"**, sets `.ktype = NPK_UNK` (no kernel), and the Ghidra loader line is commented out — so it is corroboration, not proof. **[H]** for the size, **[M]** for the `nissutils` entry specifically | **[H]** |
 | **Package** | SH72533 is offered as **R5F72533KFPU / R5F72533DKFPU** — the `FPU` suffix is a **QFP**, and the manual's pin table goes past 176 pins. **The exact pin count of the package used on a BED440 board is unverified** — no source I found photographs or lists it. | part number **[H]**, package on this board **unverified** |
 | **It is NOT an RH850 and has NO HSM** | See §4.3. The SH72533 has no ICU-S/ICU-M, no AES engine, no secure boot. The RH850-with-HSM boundary begins with parts like the **R7F701216** (RH850/E1M-S2, "ICU-S+IFS"), which PCMflash module 59 covers as "1.2L Hitachi BEM548 UDS (R7F701216/4MB)". **[H]** ([Renesas R7F701216](https://www.renesas.com/en/products/rh850-e1m-s2/part-details/r7f701216eabg-ac0); [PCMflash module 59](https://eobd.ru/pcmflash-module-59)) | **[H]** |
 | **It is NOT SH7058/SH7059** | Those are the 1 MB / 1.5 MB parts in the **Frontier** and the **A60 Titan VK56DE** (`ZJ05B`, FID `705823`). The 2017 VK56VD's FID token is `7253332`. **[H]** for both FIDs (RomRaider list). | **[H]** |
@@ -268,7 +268,16 @@ The scheme itself, from [nissanecu.miraheze.org/wiki/Checksums](https://nissanec
 2. **`ck_alt`** — same algorithm over a sub-region described by the RAMF struct; words stored just after IVT2. **Also continuously verified.** **[H]**.
 3. **`ck_alt2`** — present on ROMs that also carry RIPEMD-160; area `&ECUREC` → end of ROM, skipping four words. **[M]** — the wiki flags this as under-documented.
 4. **`SUM16`** — two 16-bit sums over two areas in "recent CAN-type ROMs". **[H]** for the two worked ROMs it documents (`9HA7D` 7058, `1A30D` 7059); **unverified** whether the Titan's `0x7` class uses SUM16 at all.
-5. **RIPEMD-160** — embedded in some newer ROMs. **[M]** that it exists in the family; **the Titan row explicitly records `RM160`**, so it very likely applies here **[M]**.
+5. **RIPEMD-160** — embedded in some newer ROMs. **The Titan row explicitly records `RM160`**, so it applies here. **[M]** for the family, **[H]** for the Titan row carrying it.
+
+**The `0x7` class is a catalogue convention, not an algorithm ID — and no public code implements it.** This is now a **verified negative with a mechanism**, not an open question. **[H]**
+
+- RomRaider's `ChecksumFactory` maps a definition's **`type` string** (`std`/`alt`/`alt2`/`copy`/`motronic*`/`E38PCM`/`bytexor`) to a Java class. **There is no numeric registry at all**, so `0x7` is a label the RomRaider ROM list uses, not a number any tool consumes.
+- The Titan-era checksum needs a **RIPEMD-160 ROM self-test**, and the best public implementation, `nissutils`, only **detects** it — it searches for the magic constants `0x67452301` / `0x98BADCFE`, sets a `has_rm160` flag, and **never computes it**.
+- `nulz-org/vq` does ship a correct `ripemd160()`, but for **RAM-kernel framing on SH7058/7059**, not the ROM self-test.
+- The nissanecu wiki's own `## RIPEMD-160` section is still literally **"TODO"**.
+
+**Practical consequence:** there is no public tool that will validate a Titan ROM's RIPEMD-160 self-test. Use a vendor tool that claims `[CK]` for SH72533 (PCMflash module 27, MMCFlash 103) and verify against your own known-good read — do not hand-correct a `0x7`-class file with open-source tooling, because the piece that would check your work does not exist publicly. **[H]**
 
 **Practical consequence:** the fact that the Titan's class is `0x7` and includes `RM160` means you should **not** assume a Frontier-era checksum tool will validate a Titan ROM. Use a tool that explicitly claims checksum correction for SH72533 (PCMflash module 27 `[CK]`, MMCFlash 103 "checksum correction"). **[H]** for the tool claims, **[M]** for the recommendation.
 
@@ -473,7 +482,15 @@ ECU    → 67 02                       (positive) | 7F 27 xx (negative)
 - **Manufacturer-specific negative response codes** the ECU can return: `0x92` low system voltage, `0x93` additional charge condition, `0x94` **engine running**, `0x95` electrical loads active. **[H]** ([nisprog security access doc](https://deepwiki.com/fenugrec/nisprog/7.1.1-nissan-security-access)). These are useful diagnostics when an unlock fails for a non-obvious reason.
 - **Three keys per ROM:** one SID27 key and **two** SID36 keys — key 1 decrypts the RAM kernel, key 2 is stored but only used by the factory reflash path. **[H]** ([Firmware RE](https://nissanecu.miraheze.org/wiki/Firmware_re)).
 
-**Applicability to the 2017 Titan: unverified, and this is a genuine gap.** All of the published work is on **SH7055/SH7058 K-line ROMs (2001-2010)**. The Titan's ECU is an SH72533 on CAN with a different flash controller, a different service layer, and a checksum class (`0x7`) that no public tool documents. Assume the **shape** carries over (SID 27 seed/key with a ROM-resident scode, plus SID 36 payload crypto) — that is the only way the commercial `[RD/WR/CK]` claims are plausible — but **do not assume the scode, the algorithm choice, or the key table.** **[M]** for shape, **unverified** for constants.
+**Applicability to the 2017 Titan: partially answered, and the one thing that did turn up is weak.** All of the published *algorithm* work is on **SH7055/SH7058 K-line ROMs (2001-2010)**. But `nissutils` does carry a keyset entry for **this exact ECUID**:
+
+| Field | Value | Confidence |
+|---|---|---|
+| `s27k` (SID 27 key) | `0xE7D29AFF` | **[M]** — a literal constant in the source, added 2020-10-26 |
+| `s36k1`, `s36k2` (SID 36 keys) | `0xC5C38441` | **[L]** — **the author's own note says "unsure"** |
+| `FID7254332.ROMsize` | `2048*1024U` | **[M]** — marked "tentative", `.ktype = NPK_UNK` (no kernel), Ghidra loader commented out |
+
+**So a public keyset for `EZ11D` exists, but the SID 36 pair is flagged unsure by the person who wrote it and the kernel is unimplemented.** Treat `s27k` as a candidate worth testing against your own unit and the SID 36 keys as unverified. **[M]** / **[L]** as marked. Assume the **shape** carries over (SID 27 seed/key with a ROM-resident scode, plus SID 36 payload crypto) — that is the only way the commercial `[RD/WR/CK]` claims are plausible — but **do not assume the algorithm choice or the key table beyond the entry above.** **[M]** for shape.
 
 **Does the CAN-era Titan differ from the D40 V6?** **Yes, in at least two documented ways, and unknown in the most important one. [H]/[M]:**
 
@@ -535,7 +552,7 @@ What the datasheet establishes:
 2. **Whether `NEC027-098` or `NEC033` is the correct family marking for a 2017 Titan 5.6.** Two independent tuning catalogues say NEC033; a salvage listing says NEC027-098. Both could be right (different build dates) or one could be wrong.
 3. **The exact per-connector terminal split** (`E16` vs `F78` vs `F79`). The FSM gives the connector names and the 152-terminal range but never prints a split table. My reconstruction is **[M]**.
 4. **The SH72533 package on a BED440 board** (pin count / QFP vs BGA). The part is offered as `R5F72533KFPU`; nobody has photographed the board publicly.
-5. **The byte size of any actual 2017 Titan dump.** 2,097,152 B is derived from the datasheet and tool specs, not observed.
+5. **The byte size of any actual 2017 Titan dump.** 2,097,152 B is derived from the datasheet, tool specs and a `nissutils` entry marked "tentative" — not observed. **A systematic GitHub code sweep has now been run and found no Titan ROM at all**: zero hits for `7Z2DDALN42`; `EZ11D` appears only as a keyset-table row and a code comment; `7254332`/`S7254332` only in the `nissutils` FID profile and PCMflash/kiviTuner compatibility lists; and the only 2,097,152-byte Nissan image on GitHub is a 2006 Qashqai 2.0i — the wrong vehicle. **Verified negative, with the queries recorded.**
 6. **Whether the Titan's tool reads include the 32 KB data EEPROM.** Only MMCFlash advertises EEPROM R/W separately; nobody states what a Titan "full read" contains.
 7. **Whether OBD flashing genuinely works on this ECU or only boot.** PCMflash/HP Tuners/UpRev say yes; Alientech and ECUFILES say boot-only. My reading (KESS3 limitation, not ECU limitation) is **[M]**.
 8. **The SID 27 algorithm, scode and keyset for the 2017 Titan's SH72533.** All published work is on SH7055/SH7058 K-line ROMs.

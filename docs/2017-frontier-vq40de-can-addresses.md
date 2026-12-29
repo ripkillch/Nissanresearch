@@ -108,41 +108,43 @@ The FSM's own table, verbatim:
 
 Rates are frames per second over the 24.16 s window. "Distinct vectors" is the count of unique 8-byte payloads observed — a low number means the frame is largely static in this capture, which is a strong hint it carries a status flag rather than a measurement.
 
-| ID | Dec | Rate (Hz) | DLC | Distinct payloads | Byte range (min-max per byte) | Read |
+| Hex ID | Dec | Rate (Hz) | DLC | Distinct | Byte range (min-max per byte) | Signal name (2015 DBC) |
 |---|---|---|---|---|---|---|
-| `0x002` | 2 | **100.00** | 5 | 709 | `173-245, 255, 0-7, 7, 0-255` | high-rate, byte4 is a rolling counter |
-| `0x042` | 66 | 10.02 | 6 | **4** | `0,0,0,0,0, 0-12` | near-static; slow-varying byte 5 |
-| `0x352` | 850 | 97.64 | 7 | 721 | `47-73, 3-244, 0-255, 0-20, 0-200, 235-255, 32-240` | multi-signal; byte5 near-constant 235-255 |
-| `0x372` | 882 | **100.04** | 8 | **48** | `255, 231, 28, 17-170, 0-15, 0, 0, 0` | byte4 is a **4-bit counter**; bytes 0-2 are fixed |
-| `0x374` | 884 | **100.04** | 7 | 1780 | `0, 0-155, 0-3, 0-255, 0, 0, 0-15` | byte6 is a **4-bit counter**; byte3 is the live signal |
-| `0x375` | 885 | 100.04 | 6 | **3** | `0, 0-16, 0, 0-1, 0, 120` | essentially static in this capture |
-| `0x384` | 900 | 97.64 | 8 | 2106 | `17-38, 0-255, 50-64, 2-244, 1-255, 0-30, 48-255, 16-17` | rich multi-signal; byte6 is a **byte counter** |
-| `0x386` | 902 | 97.64 | 8 | 502 | `255, 0, 0, 0, 0-24, 16-31, 0-64, 0-255` | byte5 is a **5-bit counter (mod 32)** |
-| `0x421` | 1057 | 99.79 | 5 | **16** | `15-255, 254, 0, 34, 0` | **byte0 high nibble is a mod-16 counter**, low nibble always `0xF` |
-| `0x505` | 1285 | 97.64 | 8 | 187 | `232, 0, 17-38, 0-255, 0, 0, 89-90, 0` | mirrors `0x384`'s bytes 0 and 3 |
-| `0x533` | 1331 | 49.96 | 6 | **1** | `255, 252, 255, 0, 255, 255` | **constant** for the whole capture |
-| `0x534` | 1332 | 49.96 | **1** | **1** | `64` | **single-byte, constant** — a heartbeat/flag |
-| `0x581` | 1409 | **50.00** | 8 | **4** | `255, 224, 0, 24, 0, 0, 255, 224-227` | near-static with a slow counter in byte7 |
-| `0x640` | 1600 | 49.96 | 8 | 378 | `2, 97-178, 0, 0, 0-2, 0-255, 55-102, 0` | byte1 and byte5 are the live signals |
-| `0x644` | 1604 | **50.00** | 8 | 702 | `0-4, 0-254, 0-4, 0-254, 0-2, 0-255, 0-255, 0-255` | **byte6 is a mod-256 counter**; bytes 0-3 are four 16-bit signals |
-| `0x645` | 1605 | **50.00** | 8 | 719 | `0-4, 0-254, 0-4, 0-254, 0, 0, 0-255, 0-255` | **byte6 is a mod-256 counter**; same structure as `0x644` |
-| `0x658` | 1624 | **50.00** | 8 | 1118 | `118-133, 7-248, 0-255, 127-143, 15-255, 160, 0-21, 0` | dense multi-signal; byte5 constant `0xA0` |
-| `0x734` | 1844 | **99.96** | 8 | **1** | `0,0,0,0,0,0, 21, 204` | **constant** — `00 00 00 00 00 00 15 CC` |
-| `0x852` | 2130 | 25.00 | 8 | 220 | `0-2, 0-255, 0, 0, 0, 0-24, 4-20, 0` | 25 Hz body signal |
-| `0x853` | 2131 | 25.00 | 7 | 148 | `0-2, 0-253, 0, 0, 0, 0, 96` | byte6 constant `0x60` |
-| `0x856` | 2134 | 10.06 | 8 | **1** | `1, 64, 0, 0, 2, 0, 0, 0` | **constant** |
-| `0x861` | 2145 | 10.14 | 8 | **2** | `193, 3, 0, 0, 0-16, 0, 0, 0` | essentially static |
-| `0x901` | 2305 | 10.02 | 7 | **1** | `132, 0, 0, 0, 0, 0, 0` | **constant** |
-| `0x1057` | 4183 | 17.09 | 3 | **5** | `0-32, 0, 0` | 3-byte, low-entropy |
-| `0x1361` | 4961 | 9.77 | 8 | 213 | `124, 0-255, 0, 128, 0, 2, 128, 255` | mostly fixed header bytes |
-| `0x1376` | 4982 | 9.98 | 4 | 24 | `81-82, 16-67, 0-82, 0` | 4-byte |
-| `0x1408` | 5128 | 9.77 | 8 | 117 | `0-2, 0-255, 64, 0-6, 0, 48, 0, 25` | mostly fixed |
-| `0x1477` | 5239 | 10.02 | 8 | **1** | `64, 2, 50, 197, 0, 12, 0, 0` | **constant** — `40 02 32 C5 00 0C 00 00` |
-| `0x1549` | 5449 | 10.02 | 8 | **1** | `0, 6, 0, 0, 0, 0, 32, 0` | **constant** |
-| `0x1573` | 5491 | 9.98 | 6 | **1** | `50, 128, 255, 29, 0, 0` | **constant** — `32 80 FF 1D 00 00` |
-| `0x1762` | 5986 | 9.77 | 8 | 130 | `0, 0, 60-63, 0-15, 0-234, 132-172, 0, 0` | 10 Hz, two live signals |
+| `0x0174` | 372 | **100.04** | 8 | **48** | `255, 231, 28, 17-170, 0-15, 0, 0, 0` | **TCM_GEAR** — byte4 is a 4-bit counter; bytes 0-2 fixed |
+| `0x0176` | 374 | **100.04** | 7 | 1780 | `0, 0-155, 0-3, 0-255, 0, 0, 0-15` | **TCM_SPEEDS** — byte6 4-bit counter; byte3 is live |
+| `0x0177` | 375 | 100.04 | 6 | **3** | `0, 0-16, 0, 0-1, 0, 120` | **SHIFT_TORQUE_REQ** — near-static here |
+| `0x0002` | 2 | **100.00** | 5 | 709 | `173-245, 255, 0-7, 7, 0-255` | **STEERING** — byte4 is a rolling value |
+| `0x02DE` | 734 | **99.96** | 8 | **1** | `0,0,0,0,0,0, 21, 204` | constant `00 00 00 00 00 00 15 CC` |
+| `0x01A5` | 421 | 99.79 | 5 | **16** | `15-255, 254, 0, 34, 0` | byte0 **high nibble** mod-16 counter, low nibble `0xF` |
+| `0x0160` | 352 | 97.64 | 7 | 721 | `47-73, 3-244, 0-255, 0-20, 0-200, 235-255, 32-240` | **THROTTLE** — byte5 near-constant 235-255 |
+| `0x0180` | 384 | 97.64 | 8 | 2106 | `17-38, 0-255, 50-64, 2-244, 1-255, 0-30, 48-255, 16-17` | **ENGINE_RPM_ALT** — byte6 byte counter |
+| `0x0182` | 386 | 97.64 | 8 | 502 | `255, 0, 0, 0, 0-24, 16-31, 0-64, 0-255` | **ENGINE_TORQUE** — byte5 is a **5-bit counter (mod 32)** |
+| `0x01F9` | 505 | 97.64 | 8 | 187 | `232, 0, 17-38, 0-255, 0, 0, 89-90, 0` | **ENGINE_1** — mirrors `0x0180` bytes 0 and 3 |
+| `0x0245` | 581 | **50.00** | 8 | **4** | `255, 224, 0, 24, 0, 0, 255, 224-227` | near-static, slow counter byte7 |
+| `0x0284` | 644 | **50.00** | 8 | 702 | `0-4, 0-254, 0-4, 0-254, 0-2, 0-255, 0-255, 0-255` | **ABS_1** — byte6 mod-256 counter; bytes 0-3 four 16-bit |
+| `0x0285` | 645 | **50.00** | 8 | 719 | `0-4, 0-254, 0-4, 0-254, 0, 0, 0-255, 0-255` | **ABS_2** — byte6 mod-256 counter |
+| `0x0292` | 658 | **50.00** | 8 | 1118 | `118-133, 7-248, 0-255, 127-143, 15-255, 160, 0-21, 0` | dense multi-signal; byte5 constant `0xA0` |
+| `0x0215` | 533 | 49.96 | 6 | **1** | `255, 252, 255, 0, 255, 255` | **constant** |
+| `0x0216` | 534 | 49.96 | **1** | **1** | `64` | single-byte constant heartbeat |
+| `0x0280` | 640 | 49.96 | 8 | 378 | `2, 97-178, 0, 0, 0-2, 0-255, 55-102, 0` | **SPEED** — byte1 and byte5 live |
+| `0x0355` | 853 | 25.00 | 7 | 148 | `0-2, 0-253, 0, 0, 0, 0, 96` | byte6 constant `0x60` |
+| `0x0354` | 852 | 25.00 | 8 | 220 | `0-2, 0-255, 0, 0, 0, 0-24, 4-20, 0` | **SPEED_BRAKE** |
+| `0x0421` | 1057 | 17.09 | 3 | **5** | `0-32, 0, 0` | **GEARBOX** — P/D/R selector |
+| `0x035D` | 861 | 10.14 | 8 | **2** | `193, 3, 0, 0, 0-16, 0, 0, 0` | **BCM** |
+| `0x0358` | 856 | 10.06 | 8 | **1** | `1, 64, 0, 0, 2, 0, 0, 0` | **constant** |
+| `0x05C5` | 1477 | 10.02 | 8 | **1** | `64, 2, 50, 197, 0, 12, 0, 0` | **MILEAGE** — constant `40 02 32 C5 00 0C 00 00` |
+| `0x002A` | 42 | 10.02 | 6 | **4** | `0,0,0,0,0, 0-12` | near-static, slow byte5 |
+| `0x060D` | 1549 | 10.02 | 8 | **1** | `0, 6, 0, 0, 0, 0, 32, 0` | **constant** |
+| `0x0385` | 901 | 10.02 | 7 | **1** | `132, 0, 0, 0, 0, 0, 0` | **constant** |
+| `0x0560` | 1376 | 9.98 | 4 | 24 | `81-82, 16-67, 0-82, 0` | **TCM_STATUS_MUX** |
+| `0x0625` | 1573 | 9.98 | 6 | **1** | `50, 128, 255, 29, 0, 0` | **constant** `32 80 FF 1D 00 00` |
+| `0x0551` | 1361 | 9.77 | 8 | 213 | `124, 0-255, 0, 128, 0, 2, 128, 255` | **ENGINE_5** |
+| `0x06E2` | 1762 | 9.77 | 8 | 130 | `0, 0, 60-63, 0-15, 0-234, 132-172, 0, 0` | two live signals |
+| `0x0580` | 1408 | 9.77 | 8 | 117 | `0-2, 0-255, 64, 0-6, 0, 48, 0, 25` | **ENGINE_6** |
 
-**All figures in this table are [H]** — they are direct measurements from the published log, not inferences.
+**All figures in this table are [H]** — direct measurements from the published log.
+
+> **CORRECTION — the ID column in earlier versions of this table was wrong.** The BUSMASTER log is written in **decimal**, not hex: its header carries `***DEC***` on line 6, and **13 of the 31 ID tokens are impossible as 11-bit hex** (`0852`, `1057`, `1361`, `1477`, `1762`, … all exceed `0x7FF`) while **all 31 are valid decimal**. Earlier versions of this table read those tokens as hex and therefore mislabelled **every** identifier. Rates, DLCs, distinct-payload counts and byte ranges were all correct and are unchanged. Independent confirmation that decimal is right: `alldogsoffroad/NissanDBCFilez` `nissan_frontier_2015_candidate.dbc` declares exactly **18 messages**, and all 18 appear in this log under decimal reading with **zero misses and zero false positives**.
 
 ### 4.3 What the counters tell you (the practically important part)
 
@@ -150,43 +152,79 @@ Five frames carry a rolling counter, and the moduli are not all the same. **This
 
 | ID | Counter location | Modulus | Note |
 |---|---|---|---|
-| `0x372` | byte 4 | **16** | bytes 0-2 are fixed `FF E7 1C` in this capture |
-| `0x374` | byte 6 | **16** | byte 3 carries the live value |
-| `0x386` | byte 5 | **32** | ranges 16-31 only in this capture, i.e. it wrapped mid-window |
-| `0x644` | byte 6 | **256** | increments by exactly 1 across the whole capture |
-| `0x645` | byte 6 | **256** | same |
-| `0x421` | **byte 0, high nibble** | **16** | low nibble is always `0xF`, so byte0 = `(n<<4) \| 0x0F` |
-| `0x384` | byte 6 | **256** | plus byte 7 appears to be a separate slow counter (16-17) |
-| `0x581` | byte 7 | — | slow (224→227 over 24 s), not a per-frame counter |
-| `0x002` | byte 4 | **256** | but the sequence is **not monotonic** — see §4.4 |
+| `0x0174` | byte 4 | **16** | bytes 0-2 are fixed `FF E7 1C` in this capture |
+| `0x0176` | byte 6 | **16** | byte 3 carries the live value |
+| `0x0182` | byte 5 | **32** | ranges 16-31 only in this capture, i.e. it wrapped mid-window |
+| `0x0284` | byte 6 | **256** | increments by exactly 1 across the whole capture |
+| `0x0285` | byte 6 | **256** | same |
+| `0x01A5` | **byte 0, high nibble** | **16** | low nibble is always `0xF`, so byte0 = `(n<<4) \| 0x0F` |
+| `0x0180` | byte 6 | **256** | plus byte 7 appears to be a separate slow counter (16-17) |
+| `0x0245` | byte 7 | — | slow (224→227 over 24 s), not a per-frame counter |
+| `0x0002` | byte 4 | **256** | but the sequence is **not monotonic** — see §4.4 |
 
-The `0x421` case is the neatest illustration that Nissan packs counters into nibbles: byte 0 walks `0x1F, 0x2F, 0x3F, 0x4F, 0x5F, 0x6F, 0x7F, 0x8F, 0x9F, 0xAF …` at 100 Hz. **[H]** If you were looking for a checksum, you would waste a long time on that byte.
+The `0x01A5` case is the neatest illustration that Nissan packs counters into nibbles: byte 0 walks `0x1F, 0x2F, 0x3F, 0x4F, 0x5F, 0x6F, 0x7F, 0x8F, 0x9F, 0xAF …` at 100 Hz. **[H]** If you were looking for a checksum, you would waste a long time on that byte.
 
 ### 4.4 Where the public DBC fits — and where it does not
 
-The only public 2017-era Nissan DBC is `nissan_2017.dbc`, added to opendbc in July 2019 with the commit message **"Tested on a Nissan X-Trail 2017"**. **[H]** ([commit e1955ba](https://gitea.interbiznw.com/rusefi/opendbc/commit/e1955ba06e3308dbbfb4bcda78d0e6495bc9ff7e.diff)). Its definitions for the IDs that appear in the Frontier capture:
+### 4.4 DBCs — and the one that actually fits
 
-| ID | DBC message | DBC signals | Does it decode on the Frontier capture? |
-|---|---|---|---|
-| `0x644` | `Speed_1` | `Speed_FR` bit 7, 16-bit, ×0.0118; `Speed_FL` bit 23; `Speed_Vehicle` bit 39, ×0.0245 | **Plausible in structure, not confirmable here.** The capture is stationary, so bytes 0-3 read 0 and the scaling cannot be checked. **Bytes 6-7 are not defined by the DBC at all** — and those are exactly where the Frontier's mod-256 counter sits. **[M]** |
-| `0x645` | `WheelspeedRear` | `RR` bit 7 ×0.00555; `RL` bit 23 | Same: structure matches, values unverifiable stationary. **Byte 6 counter is undefined in the DBC.** **[M]** |
-| `0x002` | `SteeringWheel` | `Steering_Angle` bit 0, 16-bit **signed**, ×−0.1; `Steering_RateChange` bit 23; `Always_07` bit 31 | **Does not decode.** The Frontier's `0x002` is **5 bytes**, not 8, and its byte 4 is a non-monotonic counter. Applying the DBC yields a constant "angle" of −844.9° on a parked truck. **Byte 4 is undefined by the DBC.** **[H]** that it fails |
-| `0x384` | `Maybe_PowerInfo` | `RequestedAccel` bit 23, 12-bit signed; `EnginePower` bit 27, 12-bit signed; timer bit 48 | **Unverified.** The Frontier's `0x384` has a byte counter at byte 6 and a second slow counter at byte 7; the DBC's "timer at bit 48" is in the same neighbourhood but is described as 4-bit, not 8. **[L]** |
-| `0x372` | `Maybe_Gear_Selector` | `Counter` bit 32, 4-bit | **Matches.** Frontier byte 4 is a mod-16 counter at 100 Hz. **[H]** |
-| `0x374` | `Maybe_Motor_RPM_or_Speed` | `Counter` bit 48 (revised from 51), 4-bit | **Matches in spirit** — Frontier has a mod-16 counter, but at **byte 6**, not bit 48/51. The revision history shows this field was itself corrected once. **[M]** |
-| `0x300` | `STEER_TORQUE` | 2 bytes, torque + driver-touching flag | **Absent from the Frontier capture entirely.** **[H]** |
-| `0x1CB`, `0x1CC`, `0x29A`, `0x353` | `Maybe_RegenBraking`, `Maybe_Brake_Related`, `WheelspeedFront`, `SPEED_RELATED` | — | **None appear** in the 31-ID Frontier set. **[H]** |
+**The important find: `alldogsoffroad/NissanDBCFilez` ships `nissan_frontier_2015_candidate.dbc`, and its 18 messages match this capture exactly.** **[H]**
 
-**Conclusion, stated plainly:** `nissan_2017.dbc` is **not** a Frontier D40 database. It was built on an X-Trail, its author labels most messages "Maybe_", it defines 8-byte `0x002` where the Frontier sends 5, and it omits the counters that the Frontier actually uses. It is useful as a **naming hint** for `0x644`/`0x645`/`0x372`/`0x374` and worthless as a decoder. **[H]** for every row above; **[M]** for any claim that a given Frontier ID means what the DBC says.
+- **18 declared messages, all 18 present in the 2017 log under decimal reading — zero misses, zero false positives.** **[H]** (verified by parsing the DBC's `BO_` lines against the log's decimal IDs).
+- **Tested on a 2015 Frontier**, not a 2017 — so the ID set is right for the platform, and the signal *names* are its author's, not Nissan's. **[M]** for any individual name.
+- Its ancestor `opendbc/nissan_xterra_2011.dbc` matches 10 of 15. **[M]**
 
-**The one thing the DBC does prove:** the overlap of `0x002`, `0x372`, `0x374`, `0x384`, `0x644`, `0x645` between a 2017 X-Trail and a 2017 Frontier is real and specific. Nissan reused this identifier block across 2017 platforms. **[M]**
+Its message names, which are now the best available labels for this vehicle:
+
+| Hex | Dec | DBC name |
+|---|---|---|
+| `0x0002` | 2 | `STEERING` |
+| `0x0160` | 352 | `THROTTLE` |
+| `0x0174` | 372 | `TCM_GEAR` |
+| `0x0176` | 374 | `TCM_SPEEDS` |
+| `0x0177` | 375 | `SHIFT_TORQUE_REQ` |
+| `0x0180` | 384 | `ENGINE_RPM_ALT` |
+| `0x0182` | 386 | `ENGINE_TORQUE` |
+| `0x01F9` | 505 | `ENGINE_1` |
+| `0x0280` | 640 | `SPEED` |
+| `0x0284` | 644 | `ABS_1` |
+| `0x0285` | 645 | `ABS_2` |
+| `0x0354` | 852 | `SPEED_BRAKE` |
+| `0x035D` | 861 | `BCM` |
+| `0x0421` | 1057 | `GEARBOX` |
+| `0x0551` | 1361 | `ENGINE_5` |
+| `0x0560` | 1376 | `TCM_STATUS_MUX` |
+| `0x0580` | 1408 | `ENGINE_6` |
+| `0x05C5` | 1477 | `MILEAGE` |
+
+**[H]** for the IDs and the mapping; **[M]** for the names.
+
+**A second, independent confirmation of the decimal reading** comes from `alldogsoffroad/8hp-tcu-open`, which labels this platform's IDs `0x1F9`/`0x180`/`0x177`/`0x174`/`0x176`/`0x182` with matching DLCs, and whose `0x421` gear map (P = `0x08` … D = `0x20`) is reproduced exactly by decimal token `1057` in this capture. **[H]** Two unrelated projects, same numbers.
+
+#### The 2017 X-Trail DBC, for contrast
+
+`nissan_2017.dbc` was added to opendbc in July 2019 with the commit message **"Tested on a Nissan X-Trail 2017"** **[H]** ([commit e1955ba](https://gitea.interbiznw.com/rusefi/opendbc/commit/e1955ba06e3308dbbfb4bcda78d0e6495bc9ff7e.diff)). Its IDs overlap this vehicle's, but its definitions do not decode it:
+
+| Hex | DBC message | Does it decode here? |
+|---|---|---|
+| `0x0284` | `Speed_1` — `Speed_FR` bit 7 ×0.0118, `Speed_FL` bit 23, `Speed_Vehicle` bit 39 ×0.0245 | **Structure plausible, scaling unconfirmable** — the capture is near-stationary so bytes 0-3 read ~0. **Bytes 6-7 are undefined by the DBC** and that is exactly where the mod-256 counter sits. **[M]** |
+| `0x0285` | `WheelspeedRear` — `RR` bit 7 ×0.00555, `RL` bit 23 | Same: structure matches, values unverifiable. **Byte 6 counter undefined.** **[M]** |
+| `0x0002` | `SteeringWheel` — angle bit 0 signed ×−0.1, `Steering_RateChange` bit 23, `Always_07` bit 31 | **Does not decode.** This vehicle's `0x0002` is **5 bytes**, not 8, and byte 4 is a non-monotonic rolling value. The DBC yields a constant −844.9° on a parked truck. **[H]** that it fails |
+| `0x0180` | `Maybe_PowerInfo` | **Unverified** — the DBC's "timer at bit 48" is 4-bit; this vehicle has an 8-bit counter at byte 6. **[L]** |
+| `0x0174` | `Maybe_Gear_Selector` — `Counter` bit 32, 4-bit | **Matches** — byte 4 is a mod-16 counter at 100 Hz. **[H]** |
+| `0x0176` | `Maybe_Motor_RPM_or_Speed` | **Matches in spirit** — mod-16 counter, but at **byte 6**, not bit 48/51. **[M]** |
+| `0x0300`, `0x01CB`, `0x01CC`, `0x029A`, `0x0353` | `STEER_TORQUE`, `Maybe_RegenBraking`, `Maybe_Brake_Related`, `WheelspeedFront`, `SPEED_RELATED` | **None appear** in this 31-ID set. **[H]** |
+
+**Conclusion:** use the **2015 Frontier** DBC, not the 2017 X-Trail one. The X-Trail file is worth keeping only as a cross-check on the counter bit-layouts, and its author's "Maybe_" prefixes are an honest warning.
+
+**Also: do not cite `Wal33D/OBD-Droid`'s "2017 Frontier" profile.** It is synthetic — fake VIN, and a calibration identifier (`19BG72B`) that does not exist. **[H]**
 
 ### 4.5 What is *not* in the capture
 
 - **No `0x7E0`/`0x7E8`/`0x7DF`.** The capture is listen-only with no tester present. **[H]**
 - **No diagnostic session, no Service 22 response, no ISO-TP multi-frame.** **[H]**
 - **No 29-bit frames.** **[H]**
-- **No IDs above `0x1762`.** The highest observed is `0x1762`; the set is concentrated below `0x900` with a thin tail of body IDs up to `0x1762`. **[H]**
+- **No IDs above `0x06E2` (decimal 1762).** The highest observed is `0x06E2`; the set is concentrated below `0x0385` with a thin tail of body IDs up to `0x06E2`. **[H]**
 
 **So the capture confirms the physical layer and gives a starting ID map, and it confirms nothing about which module sends what.** Any ID→module assignment remains **unverified**.
 
@@ -194,13 +232,13 @@ The only public 2017-era Nissan DBC is `nissan_2017.dbc`, added to opendbc in Ju
 
 Three pairs of IDs look like they carry the same underlying signals in two different framings:
 
-- `0x384` byte 0 = `17-38`, byte 3 = `2-244`; **`0x505` byte 2 = `17-38`, byte 3 = `0-255`** — the same two values, offset by two byte positions.
-- `0x384` byte 7 = `16-17`; `0x505` byte 6 = `89-90`; both advance slowly.
-- `0x852` byte 6 = `4-20` and `0x853` byte 6 = `96` (constant).
+- `0x0180` byte 0 = `17-38`, byte 3 = `2-244`; **`0x01F9` byte 2 = `17-38`, byte 3 = `0-255`** — the same two values, offset by two byte positions.
+- `0x0180` byte 7 = `16-17`; `0x01F9` byte 6 = `89-90`; both advance slowly.
+- `0x0354` byte 6 = `4-20` and `0x0355` byte 6 = `96` (constant).
 
-**My reading:** `0x505` is very likely a re-framed copy of `0x384`'s payload, or both are published by the same module for two different consumers (e.g. one for the cluster, one for the ABS/VDC unit). **[L]** — this is pattern-matching on byte ranges in a stationary capture, and it would take a moving capture to confirm.
+**My reading:** `0x01F9` is very likely a re-framed copy of `0x0180`'s payload, or both are published by the same module for two different consumers (e.g. one for the cluster, one for the ABS/VDC unit). **[L]** — this is pattern-matching on byte ranges, and it would take a moving capture to confirm. The labelled Xterra captures (gap 5) are the obvious place to test it.
 
-The same caution applies to `0x002` byte 4, which cycles `0..255` at 100 Hz but **out of order** (…246, 231, 24, 9, 58, 43, 92, 77, 126, 111, 144…). That is not a counter and not a checksum in any obvious sense; it looks like a **pseudo-random or rolling value**, possibly part of an anti-replay scheme. **[L]** — flagged as an anomaly, not explained.
+The same caution applies to `0x0002` byte 4, which cycles `0..255` at 100 Hz but **out of order** (…246, 231, 24, 9, 58, 43, 92, 77, 126, 111, 144…). That is not a counter and not a checksum in any obvious sense; it looks like a **pseudo-random or rolling value**, possibly part of an anti-replay scheme. **[L]** — flagged as an anomaly, not explained.
 
 ---
 
@@ -287,7 +325,7 @@ The D40 FSM publishes a transmitter/receiver matrix (LAN-53 onward) which is the
 **Two useful readings of this table:**
 
 1. **`Engine speed` is the most widely consumed signal on the bus** — ECM transmits it and BCM, TCM, 4WD, HVAC, AV, M&A and ABS all receive it. If you are looking for the RPM frame in a capture, it is the one that *every* module would care about, which is consistent with it being on a high-rate broadcast ID rather than a per-consumer one. **[M]**
-2. **`Vehicle speed` is transmitted by ABS and received by everything, including the meter.** On the Frontier the combination meter re-transmits a vehicle-speed signal of its own (see the M&A row), so there may be **two** speed frames on the bus — one raw from ABS and one re-published by the cluster. That is a plausible explanation for the `0x644`/`0x645` pair (front and rear wheel speeds) plus a separate vehicle-speed value inside `0x644` byte 4-5. **[L]** — an inference, not a decoded result.
+2. **`Vehicle speed` is transmitted by ABS and received by everything, including the meter.** On the Frontier the combination meter re-transmits a vehicle-speed signal of its own (see the M&A row), so there may be **two** speed frames on the bus — one raw from ABS and one re-published by the cluster. That is a plausible explanation for the `0x0284`/`0x0285` pair (front and rear wheel speeds) plus a separate vehicle-speed value inside `0x0284` byte 4-5. **[L]** — an inference, not a decoded result.
 
 ---
 
@@ -304,14 +342,15 @@ The D40 FSM publishes a transmitter/receiver matrix (LAN-53 onward) which is the
 ## 9. Explicit gaps
 
 1. **No ID→module mapping is confirmed for any of the 31 broadcast IDs.** The FSM gives signal names and the capture gives IDs; nothing publicly joins the two.
-2. **The `0x002` byte-4 sequence is unexplained.** It cycles 0-255 at 100 Hz but not monotonically. Not a counter, not an obvious checksum.
-3. **Whether `0x505` is a re-framed `0x384`.** Byte-range pattern-matching only.
-4. **The `0x644`/`0x645` scalings cannot be verified** because the only public capture is stationary.
-5. **No moving capture exists publicly**, so no wheel-speed, RPM or pedal frame has ever been confirmed against a known vehicle state on this platform.
+2. **The `0x0002` byte-4 sequence is unexplained.** It cycles 0-255 at 100 Hz but not monotonically. Not a counter, not an obvious checksum.
+3. **Whether `0x01F9` is a re-framed `0x0180`.** Byte-range pattern-matching only.
+4. **The `0x0284`/`0x0285` scalings cannot be verified from *this* capture** — it only reaches walking pace, so the 16-bit wheel-speed fields barely move. A labelled moving capture from the **same VQ40DE platform** does exist (see gap 5), just not for this exact vehicle.
+5. **No moving capture of a 2017 D40 exists**, but **labelled moving captures of the same engine and platform do** — `rusefi/rusefi_documentation`, `OEM-Docs/Nissan/2011_Xterra/CAN-Nov-2022/`, about ten PCAN `.trc` files with manoeuvre names (`driving-1st-gear-20mph-pcan.trc`, `driving-3st-gear-WOTish-pcan.trc`, `turning-car-on-and-cranking-pcan.trc`, `idling-without-maf-pcan.trc`, …). I verified the directory listing and that `driving-1st-gear-20mph-pcan.trc` is exactly 2,600,416 B. **This closes the "no moving data" gap for the platform** — it is a 2011 Xterra, not a 2017 Frontier, so treat ID-level agreement as **[M]** until checked against this table. Worth parsing next: it is the only way to validate the wheel-speed and RPM scalings.
+6. **The 2017 Frontier capture is not fully stationary either.** Its readme documents a Park→D→R→Park sequence with ~3 ft moves, two rolling windows reaching 6.6 mph / 11 km/h, and a clean P→R→N→D→N→R→P selector trace. So "stationary" was too strong: there is motion at walking pace, and a usable gear-selector trace. **[H]**
 6. **No DID sweep has been published for this vehicle**, so the `0x11xx`/`0x13xx` DID map is assembled from a third-party dataset with explicit "tester needed" flags for 2017.
 7. **No confirmed TCM request/response pair** (`0x7E1`/`0x7E9` is the ISO default, unverified here).
 8. **No evidence the K-line on E55-104 is functional** on a 2017 US truck.
-9. **No public CAN capture of a 2017 Titan** to compare the ID block against, despite the strong suggestion that Nissan reused `0x002`/`0x372`/`0x374`/`0x384`/`0x644`/`0x645` across 2017 platforms.
+9. **No public CAN capture of a 2017 Titan** to compare the ID block against, despite the strong suggestion that Nissan reused `0x0002`/`0x0174`/`0x0176`/`0x0180`/`0x0284`/`0x0285` across 2017 platforms.
 10. **The gateway question is unresolved for the D40.** The 2017 Titan has a documented CAN gateway module; the D40 FSM does not describe one, and the capture shows a flat single-bus topology. Whether a D40 has any gateway at all is **unverified**.
 
 ---
@@ -335,3 +374,6 @@ The D40 FSM publishes a transmitter/receiver matrix (LAN-53 onward) which is the
 15. [DBC Utility — UDS DID scanning](https://dbcutility.com/blog/uds-did-scanning-oem-data/) — the `7F 22 31/33/22/78` negative-response meanings and the 11-bit diagnostic ID range.
 16. [fabiobaltieri — SocketCAN capture walkthrough](https://fabiobaltieri.com/2013/07/23/hacking-into-a-vehicle-can-bus-toyothack-and-socketcan/) — `listen-only on`, `bitrate 500000`, why a wrong bitrate shows as error frames.
 17. [Racelogic — OBDII port pinout arrangement](https://racelogic.support/motorsport/kb/obdii-port-pinout-arrangement/) — the J1962 pin map including the separate "Nissan CAN I" pins 12/13 that this vehicle does not use.
+18. [alldogsoffroad/NissanDBCFilez](https://github.com/alldogsoffroad/NissanDBCFilez) — `nissan_frontier_2015_candidate.dbc`, 18 messages, **all 18 matching this capture under decimal reading** with zero misses and zero false positives. Tested on a 2015 Frontier. The best available label set for this vehicle's IDs.
+19. [alldogsoffroad/8hp-tcu-open](https://github.com/alldogsoffroad/8hp-tcu-open) — independent confirmation of the decimal ID reading: labels `0x1F9`/`0x180`/`0x177`/`0x174`/`0x176`/`0x182` with matching DLCs, and its `0x421` gear map (P = `0x08` … D = `0x20`) is reproduced exactly by decimal token `1057`.
+20. [rusefi/rusefi_documentation — 2011 Xterra captures](https://github.com/rusefi/rusefi_documentation/tree/master/OEM-Docs/Nissan/2011_Xterra) — `CAN-Nov-2022/` holds ~10 labelled PCAN `.trc` moving captures (`driving-1st-gear-20mph`, `driving-3st-gear-WOTish`, `turning-car-on-and-cranking`, `idling-without-maf`, …); `2011-nissan-CAN-June-2021/` holds six stationary ones. Verified `driving-1st-gear-20mph-pcan.trc` is exactly 2,600,416 B. Same engine and platform, **2011 Xterra not 2017 Frontier** — the only public moving dataset for this ECU family.
