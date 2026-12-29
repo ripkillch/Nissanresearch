@@ -197,7 +197,9 @@ And bytes 0-1 / bytes 2-3 are **near-collinear but not identical**: median ratio
 
 So the correct statement is:
 
-- **`0x284` bytes 4-5 correlates with `0x280` at r = 0.99990 but at a median ratio of 0.578**, with only 58% of its range — a genuinely different scale, not a unit conversion. **[H]** for the ratio; **unverified** for what it measures.
+- **`0x284` bytes 4-5 ÷ `0x280` bytes 4-5 = 0.9673** (median, n=1043), stable to ±0.0004 across four moving captures and three thresholds, and also 0.9699 in the parked Frontier log. Raw ranges are the same magnitude (`0x284` 102-3512 vs `0x280` 213-3631), so this is a **~3% offset, not a different scale** — consistent with vehicle speed versus an ABS-derived speed. **[H]** for the ratio; **[M]** for the interpretation.
+
+  *(An earlier version said "median ratio 0.578, a genuinely different scale". **That was a mis-pairing** — 0.578 is `0x284` bytes 4-5 ÷ `0x284` bytes 0-1, a ratio inside one message. The cross-message figure is 0.9673.)*
 - **`0x284` bytes 0-1 and 2-3 are two near-identical but distinct signals** (r = 0.99993, but 51/1051 exact matches and up to 70 counts apart, with no reconciling lag). **[H]** for "not the same signal twice"; **unverified** for what each is.
 - **The four-wheel layout the DBC describes is not supported by this data.** Where the four independent wheels actually live is an open question. **[H]** that
   the DBC's reading is wrong here.
@@ -252,7 +254,7 @@ I have not touched the file. Suggested changes, in priority order:
    refuted; `0x1F9` is a 2-byte-overlap subset copy published ~0.6 ms after `0x180`.
 2. **Gap 4 — rewrite.** `0x284`/`0x285` b0-1 and b2-3 are **near-collinear but distinct**
    (r = 0.99993, yet 51/1051 exact matches and up to 70 counts apart, with no reconciling
-   lag from -6 to +6 frames); b4-5 correlates at r = 0.99990 but at ratio 0.578; the DBC's four-wheel reading
+   lag from -6 to +6 frames); b4-5 is 0.9673 x 0x280[4-5], a ~3% offset not a different scale; the DBC's four-wheel reading
    is not supported.
 3. **Unit correction.** `0x280` is km/h. The 2017 capture's two rolling windows reach
    **6.6 km/h / 4.1 mph**, not 6.6 mph / 11 km/h. The `BO_ 640 SPEED ... "mph"` label in

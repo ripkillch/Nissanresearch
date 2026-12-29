@@ -205,3 +205,60 @@ the expectation came from.
 ---
 
 *Read-only. No file under `docs/` modified. Working captures and parser under `/agent/sweep/xt/`.*
+
+---
+
+## 6. The 0.578 ratio is a mis-pairing — `0x284` b4-5 ÷ `0x284` b0-1, not ÷ `0x280`
+
+The coordinator's lag sweep on `0x284` b0-1 vs b2-3 is correct and I accept it: 51/1,051
+exact, up to 70 counts apart, no lag in −6…+6 reconciles them. "Same signal twice" and
+"filtered or delayed copy" are both dead.
+
+But the accompanying claim that bytes 4-5 sit at "a genuinely different scale" is a
+comparison error, not a finding. Reproduced:
+
+```
+0x284 b4-5 / 0x284 b0-1 = 0.5785   (n = 1057)   <- the 0.578 figure
+0x284 b4-5 / 0x280 b4-5 = 0.9673   (n = 1043)   <- the cross-message ratio
+0.9673 / 1.6727         = 0.5783               <- same number, by construction
+```
+
+The 0.578 is the ratio of two fields *within* `0x284`, divided by each other, which of course
+differs by the 1.673 factor already established for b0-1/b2-3 against vehicle speed. It says
+nothing about scale.
+
+### 6.1 The 0.9673 is stable across every capture and every threshold
+
+| capture | min raw = 0 | 50 | 500 |
+|---|---|---|---|
+| `driving-1st-gear-20mph` | 0.9673 (1043) | 0.9673 | 0.9673 (977) |
+| `driving-2st-gear-20mph` | 0.9672 (972) | 0.9672 | 0.9672 (914) |
+| `driving-3st-gear-WOTish` | 0.9673 (461) | 0.9673 | 0.9673 (457) |
+| `into-d-and-50mph` | 0.9675 (1318) | 0.9675 | 0.9674 (1301) |
+
+It also holds in the **parked** Frontier log — 0.9699 over 350 nonzero frames — because
+`0x280` b4-5 does reach nonzero during that capture's two rolling episodes. So unlike the
+b0-1/b2-3 claim, this one is *not* vulnerable to the stationary-capture problem.
+
+### 6.2 "A genuinely different scale" is withdrawn
+
+Raw ranges: `0x280` b4-5 spans **213…3631**; `0x284` b4-5 spans **102…3512**. Same magnitude,
+~3 % offset. Two speed measurements of the same quantity, consistent with vehicle speed versus
+an ABS-derived speed under slightly different tyre/rolling assumptions — which is what the
+original **[M]** said. Not a different scale. **[H]** for the 0.9673 and the magnitude match,
+**[M]** for the physical reading.
+
+### 6.3 The lesson, stated precisely
+
+This and the b7/b5 error are the *same* error: the wrong pair was compared, and the result was
+then narrated as if the right pair had been. In b7/b5, `0x1F9` b6 was compared against `0x180`
+b7 and reported as b6/b5. Here, two fields inside one message were divided and reported as a
+cross-message ratio. Both were caught by writing down *which two things* were compared — not
+by re-checking arithmetic, which was correct both times.
+
+**House style from here:** state every comparison in full as `A[field] ÷ B[field]`, never as
+"the ratio". Five measurement errors, all of this shape.
+
+---
+
+*Read-only. No file under `docs/` modified. Working captures and parser under `/agent/sweep/xt/`.*
