@@ -9,6 +9,22 @@ or module repair.
 - **Titan A61, VK56VD 5.6L V8** (half-ton and Titan XD) — `docs/2017-titan-vk56-ecu.md`, plus the
   CAN companion `docs/2017-titan-vk56-can-protocols.md` and `docs/2017-titan-a61-bcm-connections.md`
 
+## Tooling
+
+`tools/can_diff/` — a stdlib-only Python tool that normalises a CAN capture from SavvyCAN,
+candump, PCAN, CARBUS or BUSMASTER to integer identifiers, then characterises it and diffs it
+against a reference set. It exists mainly because **the 2017 Frontier reference log writes its
+identifiers in decimal while everything else writes hex**, so a naive comparison mismatches
+every ID and reports nonsense. See `tools/can_diff/README.md` for usage.
+
+Quick start:
+
+```
+python3 tools/can_diff/can_diff.py your_capture.csv --expect frontier
+python3 tools/can_diff/can_diff.py your_capture.csv --window 0x284:4-5
+python3 tools/can_diff/can_diff.py a.csv --diff b.csv
+```
+
 ## Corrections on record
 
 The Titan documents were wrong twice about the CAN topology and both errors are left visible in the
@@ -17,6 +33,11 @@ no gateway module**; the CAN gateway belongs to the Cummins diesel. The error su
 correction because the schematic being read was the diesel diagram. The tell is that the FSM
 publishes two CAN specification charts — Chart A for the Cummins (types 1-22, with a `CAN gateway`
 row) and Chart B for the VK56VD (types 23-34, with no such row).
+
+The Frontier CAN document carries a similar record: its identifier table was originally read as hex
+from a decimal log, and two claims about `0x0284`'s speed fields were published and then withdrawn.
+Both are documented in place, with the reasoning, because a reader who remembers an earlier version
+should be able to find out why it changed.
 
 The Frontier ECM report also carries a correction: **IPDM E/R and the combination meter both require
 NATS registration on replacement**, per the FSM's own maintenance warning, which contradicts an
@@ -48,5 +69,4 @@ material, the legitimate access path is named and physical-access requirements a
 
 ## Internal notes
 
-`internal/` holds working research and the summary documents. `frontier-d40-bcm-connections-research.md`
-is the raw BCM research for the Frontier; the Titan BCM research is pending consolidation.
+`internal/` holds working research, the sweep reports and the summary documents.
