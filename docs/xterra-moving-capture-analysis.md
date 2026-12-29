@@ -71,7 +71,8 @@ Per-byte match rate over 2,359 frames:
 | `0x1F9` b4 == `0x180` b2 | 0.0 % |
 | `0x1F9` b5 == `0x180` b3 | 0.0 % |
 | `0x1F9` b6 == `0x180` b4 | 0.04 % (1/2359) |
-| `0x1F9` b7 == `0x180` b5 | 94.0 % (2217/2359) |
+
+*(A `0x1F9` b7 == `0x180` b5` row appeared in an earlier version at 94 %. **It is withdrawn and should not be used.** `0x1F9` byte 7 is **constant 0** on all 2,359 frames and `0x180` byte 5 is 0 on 2,217 of them — so the "agreement" is simply the base rate of the other byte's zeros, not shared content. A constant-zero byte compared against a mostly-zero byte always "agrees" at that rate. The pair is untestable.)*
 
 A whole-payload shift search confirms it: only `k = −2` scores above chance (49.0 % over all
 byte positions, versus 11.9 % at `k = 0` and 0.4 % at `k = −3`).
@@ -80,8 +81,20 @@ byte positions, versus 11.9 % at `k = 0` and 0.4 % at `k = −3`).
 
 **Two bytes of overlap, not a re-framing.** `0x180` is the richer message — it carries the
 rpm pair at b0-1 plus three further live fields (`b2` = `0x33`, `b3` = `0xA3`, `b4` = `0x28`,
-all fixed while parked). `0x1F9` carries the rpm pair at b2-3 and four other fields, of which
-b6 (89-90) tracks `0x180` b5 at a constant +73 offset.
+all fixed while parked). `0x1F9` carries the rpm pair at b2-3 verbatim.
+
+The **one other covarying pair is `0x1F9` b6 ↔ `0x180` b7, and it is a rule rather than a copy.**
+`0x1F9` b6 takes only 89/90; `0x180` b7 takes only 16/17. The joint distribution is:
+
+| `0x1F9` b6 | `0x180` b7 | frames |
+|---|---|---|
+| 89 | 17 | 484 |
+| 90 | 16 | 580 |
+| 90 | 17 | 1295 |
+
+Two things follow. **`(89, 16)` never occurs (0/2359)**, `b6=89 ⟹ b7=17` holds with zero violations, and `b7=16 ⟹ b6=90` holds with zero violations. And they agree **less often than chance** — observed 1,295 against 1,414 expected under independence — so this is definitively *not* a value copy. Both bytes index the same state machine (shift/torque phase), with one suppressing the other's low value. **[H]** for the exclusion rule and "not a copy"; **[M]** for the mechanism.
+
+So the correct framing is: **`0x1F9` shares the rpm pair verbatim and shares a state-encoding *rule*, but publishes no other payload.** One shared element is a value; the other is a rule. "Not a re-framing" is unaffected. **[H]**
 
 The most economical reading is that **`0x1F9` is a lower-rate copy of a subset of `0x180`
 published for a second consumer** — the cluster versus the ABS/VDC unit is the obvious guess

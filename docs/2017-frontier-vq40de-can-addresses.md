@@ -249,12 +249,16 @@ Three pairs of IDs look like they carry the same underlying signals in two diffe
 |---|---|
 | `0x01F9` byte 2 == `0x0180` byte 0 | **2359 / 2359 (100%)** |
 | `0x01F9` byte 3 == `0x0180` byte 1 | **2359 / 2359 (100%)** |
-| `0x01F9` byte 7 == `0x0180` byte 5 | 2217 / 2359 (94%, offset **0** — the remaining 6% are single-byte excursions) |
 | every other byte pair | 0% |
+| `0x01F9` byte 6 ↔ `0x0180` byte 7 | 54.9% — **less than chance (65.0%), so not a copy**; see below |
+
+*(A row claiming `0x01F9` byte 7 == `0x0180` byte 5 at 94% appeared in an earlier version and is withdrawn. `0x01F9` byte 7 is **constant 0** on all 2,359 frames; `0x0180` byte 5 is 0 on 2,217 of them. The "agreement" is just the base rate of the other byte's zeros, so the pair is untestable.)*
+
+**The one other covarying pair is a rule, not a value.** `0x01F9` byte 6 takes only 89/90 and `0x0180` byte 7 takes only 16/17. The joint distribution is `(89,17)`=484, `(90,16)`=580, `(90,17)`=1295 — and **`(89,16)` never occurs (0/2359)**. `b6=89 ⟹ b7=17` and `b7=16 ⟹ b6=90` both hold with zero violations. Because they agree *less* often than independence predicts (1,295 observed vs 1,414 expected), they are definitively not the same value: both bytes index the same shift/torque state machine, one suppressing the other's low code. **[H]** for the exclusion rule; **[M]** for the mechanism.
 
 **[H]** — verified directly on the log. A whole-payload shift search beats chance only at k=−2 (49.0% vs 11.9% at k=0), so this is a **shared two-byte field**, not a re-published message.
 
-**What that means:** `0x0180` is the richer frame (rpm in bytes 0-1 plus three fixed fields); `0x01F9` carries the same rpm pair at bytes 2-3 for a second consumer. So the earlier **[L]** reading — "a subset published twice" — was the right conclusion reached by the wrong method. It is now **[H]**.
+**What that means:** `0x0180` is the richer frame (rpm in bytes 0-1 plus three fixed fields); `0x01F9` carries the same rpm pair at bytes 2-3 for a second consumer, plus a state code that obeys a shared exclusion rule. So the earlier **[L]** reading — "a subset published twice" — was the right conclusion reached by the wrong method. It is now **[H]**.
 
 The same caution applies to `0x0002` byte 4, which cycles `0..255` at 100 Hz but **out of order** (…246, 231, 24, 9, 58, 43, 92, 77, 126, 111, 144…). That is not a counter and not a checksum in any obvious sense; it looks like a **pseudo-random or rolling value**, possibly part of an anti-replay scheme. **[L]** — flagged as an anomaly, not explained.
 
