@@ -125,4 +125,83 @@ i.e. a shared state encoding rather than a copied value.*
 
 ---
 
+## 5. The `(89,16)` "free validity check" is inverted — retract it
+
+I proposed, and the coordinator promoted into the document, this prediction:
+
+> "`(89,16)` should stay at zero on a 2017 truck, so any D40 capture that produces it is
+> immediate evidence the two messages mean something different here than on the Xterra."
+
+**That is backwards, and it cannot be tested the way it is written.** The rule was derived
+*from* the 2017 Frontier log, not from the Xterra — so "it should hold on a 2017 truck" is
+not a prediction, it is a restatement of the data it came from. It has zero predictive
+content for the D40.
+
+Worse, it is **not even applicable to the Xterra**, because the Xterra has no `0x180` at all:
+
+```
+frontier2017.log   0x1F9: present   0x180: present   b6/b7 joint {(89,17):484, (90,16):580, (90,17):1295}
+driving-1st-gear   0x1F9: present   0x180: ABSENT
+```
+
+There is no `0x180` b7 on the 2011 Xterra to pair `0x1F9` b6 against, so the rule cannot be
+computed there. The whole 2×2 — and therefore χ² = 198.5 — describes **one vehicle's**
+internal consistency, on the 2017 Frontier, in a parked capture.
+
+### 5.1 What the Xterra actually does on that byte
+
+`0x1F9` b6 across every Xterra capture:
+
+| Capture | `0x1F9` b6 |
+|---|---|
+| `driving-1st-gear-20mph` | 86 (constant) |
+| `driving-2st-gear-20mph` | 86 (constant) |
+| `driving-3st-gear-WOTish` | 126 (constant) |
+| `into-d-and-50mph` | 79 (constant) |
+| `idling-2k-3k` | 0 (constant) |
+| `turning-car-on-and-cranking` | 0 (constant) |
+| `ignition-on-engine-off` | 0 (constant) |
+
+**Constant within every capture, but a different constant in each** — 86, 126, 79, 0. That is
+the signature of a *slowly-varying state or mode value* sampled over a short window, not a
+per-frame flag. On the Frontier the same byte takes two values (89, 90) because that capture
+contains a P→R→N→D selector sweep and two rolling episodes; the Xterra captures are each one
+steady manoeuvre, hence one value apiece.
+
+**This is a useful positive finding in its own right:** `0x1F9` b6 is a mode/state byte, and
+its value depends on the manoeuvre. **[M]** for the interpretation, **[H]** for the
+per-capture constancy and the cross-capture spread.
+
+### 5.2 What the real prediction should be
+
+The falsifiable statement is about the **relationship between the two bytes**, and it needs a
+vehicle that publishes both messages:
+
+> On any vehicle that emits **both** `0x1F9` and `0x180` (i.e. 2015-and-later Frontier, and
+> the 2017 D40), the combination `(0x1F9 b6 = 89, 0x180 b7 = 16)` should not occur.
+
+That is testable on a D40 capture and it is not a restatement, because it is a claim about a
+*second* vehicle. If `(89,16)` appears on the D40, the exclusion rule does not generalise.
+
+But note the honest limit: even a clean result on the D40 only shows the rule holds on two
+vehicles of the same platform. And the *interesting* question — whether b6 and b7 are
+encoding the same state machine — needs a capture with gear changes and a known selector
+position, not just a check that one cell is empty.
+
+### 5.3 Status
+
+- The 2×2 and χ² = 198.5 are **correct**, for the 2017 Frontier log. Keep them.
+- The label "free validity check on any new capture" is **wrong** and should come out. It is
+  a consistency check on *this* capture, and a cross-vehicle prediction only in the narrower
+  form above.
+- The claim "should stay at zero on a 2017 truck" should be replaced by the 5.2 wording.
+
+This is the fourth measurement error in the sequence, and it is the same class as the other
+three: the arithmetic was right and the *frame* was wrong. I stated a rule derived from the
+2017 log as though it were a prediction about the 2017 log. The test-and-expectation style
+would have caught it — "on vehicle X, cell Y should be Z" forces you to name which vehicle
+the expectation came from.
+
+---
+
 *Read-only. No file under `docs/` modified. Working captures and parser under `/agent/sweep/xt/`.*

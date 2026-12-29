@@ -191,23 +191,15 @@ neither. Scanning every 16-bit field in `0x284`/`0x285` against the vehicle spee
 clean 0.9673 at **bytes 4-5** (n = 977 in the 1st-gear capture, 0.9674 at n = 1301 in the
 50 mph capture — stable across both).
 
-And bytes 0-1 / bytes 2-3 turn out to be **the same quantity in two representations**:
-median ratio 1.0004 (`0x284`) and 1.0000 (`0x285`) in the 1st-gear capture, 1.0020 and 0.9995
-in the 50 mph capture, with per-frame correlation 0.99993 at lag 0.
-They diverge only during hard acceleration — `b0-1 = 2094, b2-3 = 2068`, then
-`b0-1 = 2112, b2-3 = 2138` — i.e. one is a filtered or delayed copy of the other, not a
-different wheel.
+And bytes 0-1 / bytes 2-3 are **near-collinear but not identical**: median ratio 1.0004 (`0x284`) and 1.0000 (`0x285`) in the 1st-gear capture, 1.0020 and 0.9995 in the 50 mph capture, with per-frame correlation 0.99993 at lag 0.
+
+**However, "the same signal twice" overstates it, and a direct re-test on the 1st-gear capture says so.** In 1,051 frames where the value exceeds 50, bytes 0-1 and 2-3 are **exactly equal in only 51**, and differ by up to **70 counts**. A lag sweep from −6 to +6 frames finds the best exact-match rate at lag 0 (10.4%) but no lag that makes them equal. So the earlier "filtered or delayed copy" inference is **not supported** — there is no delay that reconciles them. They are two very similar but distinct measurements. **[H]** for the non-equality and the absent lag; **unverified** what the two measurements are.
 
 So the correct statement is:
 
-- **`0x284` bytes 4-5 ≈ 0.967 × `0x280`** — a plausible road-speed-vs-ABS-speed offset
-  (tyre circumference / final drive), **[M]** for the interpretation.
-- **`0x284` bytes 0-1 and 2-3 are the same signal twice**, at ~1.673 × the `0x280` value.
-  If `0x280` is km/h, that field is a raw unscaled wheel-speed magnitude, not a km/h
-  speed. **[H]** for "same signal twice", **[M]** for what it physically is.
-- **The four-wheel layout the DBC describes (two 16-bit wheels per message) is not
-  supported by this data.** `0x284` has one speed-ish field pair, duplicated; `0x285` the
-  same. Where the four independent wheels actually live is now an open question. **[H]** that
+- **`0x284` bytes 4-5 correlates with `0x280` at r = 0.99990 but at a median ratio of 0.578**, with only 58% of its range — a genuinely different scale, not a unit conversion. **[H]** for the ratio; **unverified** for what it measures.
+- **`0x284` bytes 0-1 and 2-3 are two near-identical but distinct signals** (r = 0.99993, but 51/1051 exact matches and up to 70 counts apart, with no reconciling lag). **[H]** for "not the same signal twice"; **unverified** for what each is.
+- **The four-wheel layout the DBC describes is not supported by this data.** Where the four independent wheels actually live is an open question. **[H]** that
   the DBC's reading is wrong here.
 
 The Frontier 2017 log has the identical structure — b0-1/b2-3 duplicated, b4-5 = 0.967 of
@@ -258,8 +250,9 @@ I have not touched the file. Suggested changes, in priority order:
 1. **Gap 3 — rewrite.** Replace "Byte-range pattern-matching only" with: shared rpm field
    confirmed at 2,359/2,359 frames (`0x1F9` b2-3 ≡ `0x180` b0-1); whole-payload re-framing
    refuted; `0x1F9` is a 2-byte-overlap subset copy published ~0.6 ms after `0x180`.
-2. **Gap 4 — rewrite.** `0x284`/`0x285` b0-1 and b2-3 are the same signal twice (r = 0.99993);
-   the true vehicle-speed correlate is b4-5 at 0.9673 × `0x280`; the DBC's four-wheel reading
+2. **Gap 4 — rewrite.** `0x284`/`0x285` b0-1 and b2-3 are **near-collinear but distinct**
+   (r = 0.99993, yet 51/1051 exact matches and up to 70 counts apart, with no reconciling
+   lag from -6 to +6 frames); b4-5 correlates at r = 0.99990 but at ratio 0.578; the DBC's four-wheel reading
    is not supported.
 3. **Unit correction.** `0x280` is km/h. The 2017 capture's two rolling windows reach
    **6.6 km/h / 4.1 mph**, not 6.6 mph / 11 km/h. The `BO_ 640 SPEED ... "mph"` label in
@@ -275,7 +268,7 @@ I have not touched the file. Suggested changes, in priority order:
 
 ## 7. What this does not settle
 
-- **Where the four wheel speeds live.** `0x284`/`0x285` each carry one duplicated speed-ish
+- **Where the four wheel speeds live.** `0x284`/`0x285` each carry three near-collinear speed-ish
   pair. The DBC's two-wheels-per-message reading is refuted, but I have not located the
   alternative. **[open]**
 - **The physical meaning of the 1.673× field.** A raw wheel-speed magnitude is the obvious
