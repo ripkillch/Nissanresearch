@@ -92,7 +92,7 @@ The **one other covarying pair is `0x1F9` b6 ↔ `0x180` b7, and it is a rule ra
 | 90 | 16 | 580 |
 | 90 | 17 | 1295 |
 
-Two things follow. **`(89, 16)` never occurs (0/2359)**, `b6=89 ⟹ b7=17` holds with zero violations, and `b7=16 ⟹ b6=90` holds with zero violations. And they agree **less often than chance** — observed 1,295 against 1,414 expected under independence — so this is definitively *not* a value copy. Both bytes index the same state machine (shift/torque phase), with one suppressing the other's low value. **[H]** for the exclusion rule and "not a copy"; **[M]** for the mechanism.
+Two things follow. **`(89, 16)` never occurs** — observed **0** against **119.0 expected** under independence. That single empty cell is the strongest statement available: full 2×2 **χ² = 198.5 on 1 df**. (`b6=89 ⟹ b7=17` and `b7=16 ⟹ b6=90` both hold with zero violations.) So this is definitively *not* a value copy — both bytes index the same state machine (shift/torque phase), with one suppressing the other's low value. **[H]** for the exclusion rule and "not a copy"; **[M]** for the mechanism.
 
 So the correct framing is: **`0x1F9` shares the rpm pair verbatim and shares a state-encoding *rule*, but publishes no other payload.** One shared element is a value; the other is a rule. "Not a re-framing" is unaffected. **[H]**
 

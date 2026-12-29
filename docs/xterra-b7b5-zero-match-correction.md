@@ -41,8 +41,8 @@ The byte that actually covaries is `0x1F9` b6 (values 89/90) against `0x180` b7 
 | 90 | 17 | 1,295 |
 
 Observed agreement is **1,295/2,359 = 54.9 %**. Under independence you would expect
-**1,533/2,359 = 65.0 %**. So the two bytes agree **less often than chance** — they are not
-the same value.
+**1,533/2,359 = 65.0 %** for that cell pairing. So the two bytes agree **less often than
+chance** — they are not the same value.
 
 What they do obey is a strict structural rule:
 
@@ -54,6 +54,30 @@ That is a **mutually-exclusive state encoding across two messages**, not a copie
 plausible reading is that both bytes index the same underlying state machine (a shift or
 torque phase) and one message reports a state that suppresses the other's low value. **[M]**
 for the mechanism, **[H]** for "not a value copy" and for the exclusion rule.
+
+### 2a. The stronger form of the argument — full 2×2, not a one-sided test
+
+The sub-chance framing above is true but understates the case, and it is easy to quote the
+wrong expected value. Marginals are `b6 ∈ {89: 484, 90: 1875}` and
+`b7 ∈ {16: 580, 17: 1779}`. Full table against independence:
+
+| cell | observed | expected | O−E | (O−E)²/E |
+|---|---:|---:|---:|---:|
+| (89, 16) | **0** | 119.0 | −119.0 | **119.0** |
+| (89, 17) | 484 | 365.0 | +119.0 | 38.8 |
+| (90, 16) | 580 | 461.0 | +119.0 | 30.7 |
+| (90, 17) | 1,295 | 1,414.0 | −119.0 | 10.0 |
+
+**χ² = 198.5 on 1 df** — overwhelming. Note the reconciliation of two figures that can look
+contradictory:
+
+- **1,414** is the independence expectation for cell `(90,17)` *alone*.
+- **1,533** is the expectation for `(89,16)+(90,17)` summed, i.e. the "agree" total under the
+  89↔16 pairing.
+
+Both are correct; they answer different questions. The headline should be the empty cell:
+**`(89,16)` observed 0 against an expectation of 119**, which is the sharpest single statement
+of the exclusion rule. **[H]**
 
 The "+73" I originally quoted was `0x1F9` b6 − `0x180` b7, a pair offset I mislabelled as
 b6/b5. It is arithmetically correct for that pair but **descriptively meaningless**, because
@@ -75,22 +99,29 @@ The load-bearing finding survives intact, and is in fact cleaner:
 
 ## 4. Edits needed
 
-In `docs/xterra-moving-capture-analysis.md`:
+The three edits below were applied by the coordinator in `7d45aa5` across four files. One
+further refinement is worth making, since the empty-cell figure is now the headline in all
+four.
 
-1. **Delete the table row** `| 0x1F9 b7 == 0x180 b5 | 94.0 % (2217/2359) |`. Replace with a
-   note that `0x1F9` b7 is constant zero and therefore not testable against anything.
-2. **Replace** the sentence "of which b6 (89-90) tracks `0x180` b5 at a constant +73 offset"
-   with the b6↔b7 exclusion rule and its three counts.
-3. **Soften** "lower-rate copy of a subset" to acknowledge that one shared element is a value
-   (rpm) and the other is a state rule, not a second copied field.
+In `docs/xterra-moving-capture-analysis.md` (and the same rule wherever it is quoted):
 
-In `docs/github-sweep-nissan-rom-and-tooling.md`, the §9.3 row still says:
+1. **Done** — the table row `| 0x1F9 b7 == 0x180 b5 | 94.0 % (2217/2359) |` is withdrawn with
+   a note, rather than silently deleted. Correct call: a reader who remembers the 94 % should
+   find out why it went.
+2. **Done** — the b6↔b7 exclusion rule replaced the "+73 offset" sentence.
+3. **Suggested refinement:** where the sub-chance argument is quoted, use the empty cell
+   rather than the one-sided comparison. **`(89,16)` observed 0, expected 119.0; full 2×2
+   χ² = 198.5 on 1 df.** That is both simpler to state and much harder to argue with than
+   "1,295 vs 1,533" or "1,295 vs 1,414" — and it removes the risk of quoting one of the two
+   different expected values without saying which cell it belongs to.
+
+In `docs/github-sweep-nissan-rom-and-tooling.md` §9.3, the sentence
 
 > "`0x1F9[6]` (89-90) tracks `0x180[7]` (16-17) at a constant offset of +73, a second shared field."
 
-That is the same mislabelled pair. It should become: *`0x1F9` b6 and `0x180` b7 obey a mutual
-exclusion rule (`89`⟹`17`, `16`⟹`90`, never `89`+`16`), i.e. a shared state encoding rather
-than a copied value.*
+is the same mislabelled pair. It should become: *`0x1F9` b6 and `0x180` b7 obey a mutual
+exclusion rule (`89`⟹`17`, `16`⟹`90`, never `89`+`16`; 0 observed against 119 expected),
+i.e. a shared state encoding rather than a copied value.*
 
 ---
 

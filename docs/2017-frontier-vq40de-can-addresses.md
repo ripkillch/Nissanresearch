@@ -250,11 +250,13 @@ Three pairs of IDs look like they carry the same underlying signals in two diffe
 | `0x01F9` byte 2 == `0x0180` byte 0 | **2359 / 2359 (100%)** |
 | `0x01F9` byte 3 == `0x0180` byte 1 | **2359 / 2359 (100%)** |
 | every other byte pair | 0% |
-| `0x01F9` byte 6 ↔ `0x0180` byte 7 | 54.9% — **less than chance (65.0%), so not a copy**; see below |
+| `0x01F9` byte 6 ↔ `0x0180` byte 7 | **`(89,16)` occurs 0 times vs 119.0 expected; χ² = 198.5 (1 df)** — not a copy; see below |
 
 *(A row claiming `0x01F9` byte 7 == `0x0180` byte 5 at 94% appeared in an earlier version and is withdrawn. `0x01F9` byte 7 is **constant 0** on all 2,359 frames; `0x0180` byte 5 is 0 on 2,217 of them. The "agreement" is just the base rate of the other byte's zeros, so the pair is untestable.)*
 
-**The one other covarying pair is a rule, not a value.** `0x01F9` byte 6 takes only 89/90 and `0x0180` byte 7 takes only 16/17. The joint distribution is `(89,17)`=484, `(90,16)`=580, `(90,17)`=1295 — and **`(89,16)` never occurs (0/2359)**. `b6=89 ⟹ b7=17` and `b7=16 ⟹ b6=90` both hold with zero violations. Because they agree *less* often than independence predicts (1,295 observed vs 1,414 expected), they are definitively not the same value: both bytes index the same shift/torque state machine, one suppressing the other's low code. **[H]** for the exclusion rule; **[M]** for the mechanism.
+**The one other covarying pair is a rule, not a value.** `0x01F9` byte 6 takes only 89/90 and `0x0180` byte 7 takes only 16/17. Joint counts: `(89,17)`=484, `(90,16)`=580, `(90,17)`=1295 — and **`(89,16)` occurs 0 times against 119.0 expected under independence.** Full 2×2 **χ² = 198.5 on 1 df**. `b6=89 ⟹ b7=17` and `b7=16 ⟹ b6=90` both hold with zero violations. So this is definitively not the same value: both bytes index the same shift/torque state machine, one suppressing the other's low code. **[H]** for the exclusion rule; **[M]** for the mechanism.
+
+**This is also a free validity check on any new capture.** `(89,16)` should stay at zero on a 2017 truck. If a recording from your own vehicle produces that combination, it is immediate evidence that these two messages mean something different on a D40 than they do on the Xterra.
 
 **[H]** — verified directly on the log. A whole-payload shift search beats chance only at k=−2 (49.0% vs 11.9% at k=0), so this is a **shared two-byte field**, not a re-published message.
 
