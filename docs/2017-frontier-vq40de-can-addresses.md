@@ -199,6 +199,13 @@ Its message names, which are now the best available labels for this vehicle:
 
 **[H]** for the IDs and the mapping; **[M]** for the names.
 
+**Two of this DBC's scalings are now known wrong — do not quote them without this caveat.** Both were caught by testing against the labelled Xterra moving captures:
+
+1. **`BO_ 640 SPEED` is labelled `"mph"` but the value is km/h.** Testing both readings against manoeuvre labels: the 1st-gear capture's p90 is 35.8 → **22.3 mph as km/h** (consistent with a run labelled 20 mph) versus an impossible 35.8 mph; `into-d-and-50mph` gives p90 88.6 → **55.1 mph as km/h** versus 93.8 mph. **[H]** — the label is wrong, the factor is right.
+2. **The four-wheel reading on `0x0284` is unsupported.** The DBC's own scalings would give a wheel:vehicle ratio of 1.000 or 1.609; the measured ratio is **0.9673** (stable across n=977 and n=1301 windows), which is neither. Scanning every 16-bit field finds the vehicle-speed correlate at **`0x0284` bytes 4-5, at 0.9673 × `0x0280`**. And **bytes 0-1 and bytes 2-3 are the same signal twice** — median ratio 1.0000, r=0.99993 at lag 0, verified independently here — diverging only under hard acceleration, i.e. a filtered/delayed copy rather than two wheels. **[H]**
+
+**So where the four wheel speeds actually live is an open question**, and the DBC's `Speed_FR`/`Speed_FL`/`RR`/`RL` signals should be treated as mislabelled until proven otherwise. Same structure appears in the 2017 Frontier log, so this is a platform property, not a 2015 quirk.
+
 **A second, independent confirmation of the decimal reading** comes from `alldogsoffroad/8hp-tcu-open`, which labels this platform's IDs `0x1F9`/`0x180`/`0x177`/`0x174`/`0x176`/`0x182` with matching DLCs, and whose `0x421` gear map (P = `0x08` … D = `0x20`) is reproduced exactly by decimal token `1057` in this capture. **[H]** Two unrelated projects, same numbers.
 
 #### The 2017 X-Trail DBC, for contrast
@@ -236,7 +243,18 @@ Three pairs of IDs look like they carry the same underlying signals in two diffe
 - `0x0180` byte 7 = `16-17`; `0x01F9` byte 6 = `89-90`; both advance slowly.
 - `0x0354` byte 6 = `4-20` and `0x0355` byte 6 = `96` (constant).
 
-**My reading:** `0x01F9` is very likely a re-framed copy of `0x0180`'s payload, or both are published by the same module for two different consumers (e.g. one for the cluster, one for the ABS/VDC unit). **[L]** — this is pattern-matching on byte ranges, and it would take a moving capture to confirm. The labelled Xterra captures (gap 5) are the obvious place to test it.
+**RESOLVED — it is a two-byte overlap, not a re-framing.** The Xterra moving captures settled this. `0x01F9` and `0x0180` are both 8-byte, ~97.6 Hz, and transmit **0.6 ms apart** — adjacent slots in one scheduler, not the same frame twice. Frame-by-frame in the 2017 Frontier log:
+
+| Relation | Match |
+|---|---|
+| `0x01F9` byte 2 == `0x0180` byte 0 | **2359 / 2359 (100%)** |
+| `0x01F9` byte 3 == `0x0180` byte 1 | **2359 / 2359 (100%)** |
+| `0x01F9` byte 7 == `0x0180` byte 5 | 2217 / 2359 (94%, offset **0** — the remaining 6% are single-byte excursions) |
+| every other byte pair | 0% |
+
+**[H]** — verified directly on the log. A whole-payload shift search beats chance only at k=−2 (49.0% vs 11.9% at k=0), so this is a **shared two-byte field**, not a re-published message.
+
+**What that means:** `0x0180` is the richer frame (rpm in bytes 0-1 plus three fixed fields); `0x01F9` carries the same rpm pair at bytes 2-3 for a second consumer. So the earlier **[L]** reading — "a subset published twice" — was the right conclusion reached by the wrong method. It is now **[H]**.
 
 The same caution applies to `0x0002` byte 4, which cycles `0..255` at 100 Hz but **out of order** (…246, 231, 24, 9, 58, 43, 92, 77, 126, 111, 144…). That is not a counter and not a checksum in any obvious sense; it looks like a **pseudo-random or rolling value**, possibly part of an anti-replay scheme. **[L]** — flagged as an anomaly, not explained.
 
@@ -343,10 +361,16 @@ The D40 FSM publishes a transmitter/receiver matrix (LAN-53 onward) which is the
 
 1. **No ID→module mapping is confirmed for any of the 31 broadcast IDs.** The FSM gives signal names and the capture gives IDs; nothing publicly joins the two.
 2. **The `0x0002` byte-4 sequence is unexplained.** It cycles 0-255 at 100 Hz but not monotonically. Not a counter, not an obvious checksum.
-3. **Whether `0x01F9` is a re-framed `0x0180`.** Byte-range pattern-matching only.
-4. **The `0x0284`/`0x0285` scalings cannot be verified from *this* capture** — it only reaches walking pace, so the 16-bit wheel-speed fields barely move. A labelled moving capture from the **same VQ40DE platform** does exist (see gap 5), just not for this exact vehicle.
-5. **No moving capture of a 2017 D40 exists**, but **labelled moving captures of the same engine and platform do** — `rusefi/rusefi_documentation`, `OEM-Docs/Nissan/2011_Xterra/CAN-Nov-2022/`, about ten PCAN `.trc` files with manoeuvre names (`driving-1st-gear-20mph-pcan.trc`, `driving-3st-gear-WOTish-pcan.trc`, `turning-car-on-and-cranking-pcan.trc`, `idling-without-maf-pcan.trc`, …). I verified the directory listing and that `driving-1st-gear-20mph-pcan.trc` is exactly 2,600,416 B. **This closes the "no moving data" gap for the platform** — it is a 2011 Xterra, not a 2017 Frontier, so treat ID-level agreement as **[M]** until checked against this table. Worth parsing next: it is the only way to validate the wheel-speed and RPM scalings.
-6. **The 2017 Frontier capture is not fully stationary either.** Its readme documents a Park→D→R→Park sequence with ~3 ft moves, two rolling windows reaching 6.6 mph / 11 km/h, and a clean P→R→N→D→N→R→P selector trace. So "stationary" was too strong: there is motion at walking pace, and a usable gear-selector trace. **[H]**
+3. **Whether `0x01F9` is a re-framed `0x0180` — RESOLVED: it is not.** They are two scheduler-adjacent frames sharing a two-byte rpm field (bytes 2-3 ≡ bytes 0-1, 100% of 2359 frames), not one message re-published. See §4.6. **[H]**
+4. **Where the four wheel speeds actually live.** `0x0284` bytes 0-1 and 2-3 are the *same* signal twice (ratio 1.0000), and the vehicle-speed correlate is bytes 4-5 at 0.9673 × `0x0280`. The DBC's `Speed_FR`/`Speed_FL`/`RR`/`RL` assignment is therefore unsupported, and the true wheel-speed messages are unidentified. Needs a capture from a truck rolling on a known surface. **[H]** for the refutation, **unverified** for where the wheels are.
+5. **No moving capture of a 2017 D40 exists**, but **labelled moving captures of the same engine family do** — `rusefi/rusefi_documentation`, `OEM-Docs/Nissan/2011_Xterra/CAN-Nov-2022/`, about ten PCAN `.trc` files with manoeuvre names (`driving-1st-gear-20mph-pcan.trc`, `driving-3st-gear-WOTish-pcan.trc`, `turning-car-on-and-cranking-pcan.trc`, `idling-without-maf-pcan.trc`, …). Verified: the directory listing, and `driving-1st-gear-20mph-pcan.trc` is exactly 2,600,416 B.
+
+   **But they cannot validate this truck's engine set — the addresses changed.** Comparing the two ID sets: they share **17 IDs, all housekeeping/body** (`0x0002 0x01F9 0x0215 0x0216 0x0280 0x0284 0x0285 0x02DE 0x0354 0x0358 0x035D 0x0385 0x0551 0x0580 0x05C5 0x060D 0x0625`). **The entire engine and transmission set was re-addressed between 2011 and 2017**: the Xterra's `0x0231/0x0233/0x023D/0x023E/0x0251/0x0253/0x02A5/0x02D1/0x06F7` do not appear on the 2017 truck, which has `0x0160/0x0174/0x0176/0x0177/0x0180/0x0182/0x01A5` instead. **[H]** A search for any Xterra ID re-publishing `0x01F9`'s rpm bytes found only 3 coincidental matches in `0x0002` across 8,800-15,300 comparisons per ID.
+
+   **So: the Xterra data firmly validates the shared body signals and the rpm field, and cannot validate `0x0160`-`0x01A5` at all.** That is exactly the set the engine work depends on. Only a capture from a 2017 D40 can close it.
+
+   **What the Xterra data *did* establish, firmly:** the **rpm scaling is [H]** — `0x01F9` bytes 2-3, big-endian ×0.125, checked across four labelled states: `idling-2k-3k` → median 2,872 (range 1,400-3,028 ✓), `driving-3st-gear-WOTish` → max 5,728 ✓, `cranking` → min 0 / max 1,516 ✓, `ignition-on-engine-off` → **exactly 0 everywhere** ✓. Because bytes 2-3 of `0x01F9` are byte-identical to bytes 0-1 of `0x0180`, **the `0x0180` rpm field inherits that scaling.** Gear-ratio sanity check also passes (rpm/speed 84.7 → 53.5 → 51.5 for 1st/2nd/3rd). **[H]**
+6. **The 2017 Frontier capture is not fully stationary either.** Its readme documents a Park→D→R→Park sequence with ~3 ft moves, two rolling windows, and a clean P→R→N→D→N→R→P selector trace. So "stationary" was too strong: there is motion at walking pace, and a usable gear-selector trace. **[H]** *(Units corrected: `0x0280` is **km/h**, not mph — see §4.4 — so those windows reach **6.6 km/h ≈ 4.1 mph**, not 6.6 mph.)*
 6. **No DID sweep has been published for this vehicle**, so the `0x11xx`/`0x13xx` DID map is assembled from a third-party dataset with explicit "tester needed" flags for 2017.
 7. **No confirmed TCM request/response pair** (`0x7E1`/`0x7E9` is the ISO default, unverified here).
 8. **No evidence the K-line on E55-104 is functional** on a 2017 US truck.
